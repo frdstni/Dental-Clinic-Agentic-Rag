@@ -3,7 +3,7 @@ from dental_rag.agent.clinic import ClinicAgent
 from dental_rag.agent.general_dental import (
     GeneralDentalAgent,
 )
-from dental_rag.agent.models import AgentIntent
+from dental_rag.agent.models import DIRECT_REPLIES, AgentIntent
 from dental_rag.agent.router import AgentRouter
 from dental_rag.agent.state import AgentState
 
@@ -67,6 +67,10 @@ class AgentNodes:
         )
 
 
+    def direct_answer_node(self, state: AgentState) -> AgentState:
+        return {**state, "answer": DIRECT_REPLIES[state["intent"]]}
+
+
 def route_condition(
     state: AgentState,
 ) -> str:
@@ -83,6 +87,9 @@ def route_condition(
 
     if intent == AgentIntent.GENERAL_DENTAL:
         return "general_dental"
+
+    if intent in DIRECT_REPLIES:
+        return "direct_answer"
 
     raise ValueError(
         "Unknown agent intent",

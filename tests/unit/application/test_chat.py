@@ -1,5 +1,7 @@
 from unittest.mock import Mock
 
+import pytest
+
 from dental_rag.agent.answer import AnswerGenerator
 from dental_rag.agent.general_dental import GeneralDentalAgent
 from dental_rag.agent.models import AgentDecision, AgentIntent
@@ -9,6 +11,51 @@ from dental_rag.application.models import RetrievalContext
 from dental_rag.application.rag_service import RagService
 from dental_rag.retrieval.models import RetrievalQuality, RetrievalResult
 from dental_rag.web_search.models import WebSearchResult
+
+
+@pytest.mark.parametrize(
+    ("query", "label", "expected_text"),
+    [
+        ("سلام، حالتون چطوره؟", "check_in", "خوبم"),
+        ("آفرین! 👏", "out_of_scope", "خواهش می‌کنم"),
+        ("مرسی", "out_of_scope", "خواهش می‌کنم"),
+        ("خداحافظ", "out_of_scope", "روز خوبی"),
+        ("پایتخت فرانسه کجاست؟", "out_of_scope", "دستیار دندان‌پزشکی"),
+    ],
+)
+def test_direct_replies_skip_retrieval(
+    query: str,
+    label: str,
+    expected_text: str,
+) -> None:
+    service = Mock(spec=RagService)
+    generator = Mock(spec=AnswerGenerator)
+    general_agent = Mock(spec=GeneralDentalAgent)
+    llm = Mock()
+    llm.generate.return_value = label
+    respond = create_chat_handler(service, generator, AgentRouter(llm), general_agent)
+
+    assert expected_text in respond(query, [])
+    service.retrieve_with_quality.assert_not_called()
+    general_agent.run.assert_not_called()
+    generator.run.assert_not_called()
+
+
+def test_acknowledgment_with_question_still_uses_rag() -> None:
+    service = Mock(spec=RagService)
+    service.retrieve_with_quality.return_value = RetrievalContext(
+        results=(),
+        quality=RetrievalQuality(False, "No results"),
+    )
+    llm = Mock()
+    llm.generate.return_value = "clinic"
+    respond = create_chat_handler(
+        service, Mock(spec=AnswerGenerator), AgentRouter(llm), Mock(spec=GeneralDentalAgent),
+    )
+
+    query = "آفرین! پنجشنبه‌ها تا چه ساعتی بازید؟"
+    assert respond(query, []) == NO_ANSWER
+    service.retrieve_with_quality.assert_called_once_with(query)
 
 
 def test_chat_answers_with_source_and_skips_generation_for_low_quality() -> None:

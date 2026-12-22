@@ -41,6 +41,7 @@ def create_agent_graph(
         "answer",
         nodes.answer_node,
     )
+    graph.add_node("direct_answer", nodes.direct_answer_node)
 
     graph.add_edge(
         START,
@@ -53,6 +54,7 @@ def create_agent_graph(
         {
             "clinic": "clinic",
             "general_dental": "general_dental",
+            "direct_answer": "direct_answer",
         },
     )
 
@@ -70,5 +72,6 @@ def create_agent_graph(
         "answer",
         END,
     )
+    graph.add_edge("direct_answer", END)
 
     return graph.compile()

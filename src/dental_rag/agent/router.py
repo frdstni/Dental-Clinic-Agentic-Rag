@@ -1,8 +1,28 @@
+import re
+
 from dental_rag.agent.models import (
     AgentDecision,
     AgentIntent,
 )
 from dental_rag.llm.base import LLM
+
+_COMMON_SOCIAL_MESSAGES = {
+    AgentIntent.GREETING: {"سلام", "درود", "سلام وقت بخیر", "وقت بخیر"},
+    AgentIntent.CHECK_IN: {
+        "خوبی", "خوبید", "سلام خوبی", "حالت چطوره", "حالتون چطوره", "سلام حالتون چطوره",
+    },
+    AgentIntent.ACKNOWLEDGMENT: {
+        "آفرین", "افرین", "مرسی", "ممنون", "خیلی ممنون", "ممنونم", "متشکرم",
+        "دستت درد نکنه", "عالی بود", "آفرین خیلی خوب بود", "مرسی آفرین",
+    },
+    AgentIntent.FAREWELL: {"خداحافظ", "خدا حافظ", "فعلا خداحافظ", "بدرود"},
+}
+_SOCIAL_INTENTS = {
+    message: intent
+    for intent, messages in _COMMON_SOCIAL_MESSAGES.items()
+    for message in messages
+}
+_PERSIAN_LETTERS = str.maketrans("يك", "یک")
 
 
 class AgentRouter:
@@ -25,6 +45,15 @@ class AgentRouter:
                 "query cannot be blank",
             )
 
+        normalized = " ".join(re.sub(r"[^\w]+", " ", query.translate(_PERSIAN_LETTERS)).split())
+        intent = _SOCIAL_INTENTS.get(normalized)
+        if intent is not None:
+            return AgentDecision(
+                intent=intent,
+                confidence=1.0,
+                reasoning="Matched a common standalone social message",
+            )
+
         prompt = self._build_prompt(
             query,
         )
@@ -44,22 +73,29 @@ class AgentRouter:
         return f"""
 You are a dental query router.
 
-Classify the user question into one of these categories:
+Classify the user's message, including messages written in Persian.
+Return exactly one of these labels:
 
-- clinic:
-Questions about this specific dental clinic,
-its services, doctors, working hours, prices,
-appointments, policies, or internal documents.
+- clinic: This specific clinic, its services, staff, hours, prices, appointments,
+  address, or policies.
+- general_dental: General questions about teeth, gums, oral health, dental
+  symptoms, or dental procedures.
+- greeting: A hello or welcome with no further question.
+- check_in: Social questions such as "How are you?" or good wishes with no other question.
+- acknowledgment: Thanks, compliments, approval, or a simple acknowledgment.
+- farewell: A goodbye or an indication that the conversation is finished.
+- out_of_scope: Any other topic unrelated to dentistry or this clinic.
 
-- general_dental:
-General dentistry questions,
-medical explanations, symptoms, treatments,
-or educational dental information.
-
-Return only one word:
-clinic
-or
-general_dental
+If any social courtesy is followed by a substantive question, classify the question.
+A general health question without an oral or dental connection is out_of_scope.
+Examples:
+سلام حالتون چطوره؟ -> check_in
+آفرین، خیلی خوب توضیح دادی -> acknowledgment
+فعلاً خداحافظ -> farewell
+سلام پنجشنبه‌ها باز هستید؟ -> clinic
+روزهای کاری کلینیک -> clinic
+جرم‌گیری دندان چیست؟ -> general_dental
+پایتخت فرانسه کجاست؟ -> out_of_scope
 
 User question:
 {query}
@@ -71,16 +107,12 @@ User question:
     ) -> AgentDecision:
         intent_value = response.strip().lower()
 
-        if intent_value == AgentIntent.CLINIC.value:
-            intent = AgentIntent.CLINIC
-
-        elif intent_value == AgentIntent.GENERAL_DENTAL.value:
-            intent = AgentIntent.GENERAL_DENTAL
-
-        else:
+        try:
+            intent = AgentIntent(intent_value)
+        except ValueError:
             raise ValueError(
                 f"Invalid router response: {response}",
-            )
+            ) from None
 
         return AgentDecision(
             intent=intent,

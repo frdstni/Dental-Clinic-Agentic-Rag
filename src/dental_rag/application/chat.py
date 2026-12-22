@@ -3,7 +3,7 @@ from collections.abc import Callable
 
 from dental_rag.agent.answer import AnswerGenerator
 from dental_rag.agent.general_dental import GeneralDentalAgent
-from dental_rag.agent.models import AgentIntent
+from dental_rag.agent.models import DIRECT_REPLIES, AgentIntent
 from dental_rag.agent.router import AgentRouter
 from dental_rag.application.factory import create_rag_service
 from dental_rag.application.rag_service import RagService
@@ -33,15 +33,17 @@ def create_chat_handler(
         try:
             if router is not None and general_agent is not None:
                 decision = router.route(query)
+                if decision.intent in DIRECT_REPLIES:
+                    return DIRECT_REPLIES[decision.intent]
                 if decision.intent is AgentIntent.GENERAL_DENTAL:
                     state = general_agent.run({"query": query})
-                    sources = state.get("web_results", [])
-                    if not sources:
+                    web_sources = state.get("web_results", [])
+                    if not web_sources:
                         return NO_WEB_ANSWER
                     answer = generator.run(state)["answer"]
                     links = "\n".join(
                         f"- [MedlinePlus — {index}](<{source.url}>)"
-                        for index, source in enumerate(sources, start=1)
+                        for index, source in enumerate(web_sources, start=1)
                     )
                     return f"{answer}\n\n**منابع وب بررسی‌شده**\n\n{links}"
 

@@ -5,7 +5,7 @@ from dental_rag.agent.clinic import ClinicAgent
 from dental_rag.agent.general_dental import (
     GeneralDentalAgent,
 )
-from dental_rag.agent.models import AgentIntent
+from dental_rag.agent.models import DIRECT_REPLIES, AgentIntent
 from dental_rag.agent.nodes import AgentNodes
 from dental_rag.agent.router import AgentRouter
 from dental_rag.agent.workflow import create_agent_graph
@@ -148,6 +148,18 @@ def test_workflow_routes_general_dental_query() -> None:
     )
 
     assert result["answer"] == "generated answer"
+
+
+@pytest.mark.parametrize("intent", [AgentIntent.GREETING, AgentIntent.OUT_OF_SCOPE])
+def test_workflow_returns_direct_reply(intent: AgentIntent) -> None:
+    workflow = build_workflow(FakeLLM(intent.value))
+
+    result = workflow.invoke({"query": "A message with a direct reply"})
+
+    assert result["intent"] == intent
+    assert result["answer"] == DIRECT_REPLIES[intent]
+    assert "context" not in result
+    assert "web_results" not in result
 
 
 def test_workflow_rejects_missing_query() -> None:
