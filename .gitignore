@@ -34,3 +34,4 @@ qdrant_storage/
 build/
 dist/
 qdrant_data/
+clinic_docs/

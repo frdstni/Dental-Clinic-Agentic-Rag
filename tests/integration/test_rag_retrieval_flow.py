@@ -89,3 +89,14 @@ def test_full_rag_retrieval_flow(
     assert results
 
     assert results[0].payload["source"] == "clinic.txt"
+
+    second_document = SourceDocument(
+        content="The clinic is open on Saturdays.",
+        metadata=DocumentMetadata(source_path=Path("hours.txt")),
+    )
+    ingestion_pipeline.run(second_document)
+    ingestion_pipeline.run(second_document)
+
+    results = retriever.retrieve(query="Clinic services and hours", limit=10)
+    assert len(results) == len(chunks) + 1
+    assert {result.payload["source"] for result in results} == {"clinic.txt", "hours.txt"}

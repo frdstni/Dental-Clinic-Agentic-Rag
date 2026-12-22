@@ -78,5 +78,6 @@ Question:
 Information:
 {sources}
 
-Provide a clear and accurate answer.
+Provide a clear and accurate answer in the language of the question.
+If the information is insufficient, say so without guessing.
 """.strip()

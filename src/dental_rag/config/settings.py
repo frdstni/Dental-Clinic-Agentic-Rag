@@ -1,9 +1,10 @@
 from pydantic_settings import (
+    BaseSettings,
     SettingsConfigDict,
 )
 
 
-class Settings:
+class Settings(BaseSettings):
     """
     Application configuration.
     """
@@ -33,7 +34,9 @@ class Settings:
     mmr_lambda: float = 0.5
 
     model_config = SettingsConfigDict(
-        env_file=".env"
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
     )
 
 

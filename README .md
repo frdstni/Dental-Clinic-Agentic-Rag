@@ -8,6 +8,25 @@ Built with Python, LangGraph, OpenAI, and Qdrant, the project combines semantic 
 
 ## Overview
 
+### Run the local clinic chat
+
+From the repository root with Python 3.12, install with
+`python -m pip install -e ".[ui]"`. Copy `.env.example` to `.env` and set
+`OPENAI_API_KEY` there or in your environment.
+
+Put UTF-8 `.txt` and `.md` clinic documents in `clinic_docs/` and run:
+
+```text
+dental-rag-index clinic_docs
+dental-rag-chat
+```
+
+Open the local URL printed by Gradio. The chat answers from indexed clinic
+documents and displays the filenames used as context. Stop the chat before
+running the index command again because embedded Qdrant is used by one process
+at a time. For stores created before stable point IDs were introduced, set
+`QDRANT_COLLECTION_NAME` to a fresh collection before reindexing.
+
 Dental Clinic Agentic RAG is a modular AI application that combines **multi-agent orchestration** with a retrieval pipeline designed to find relevant information from dental clinic documents.
 
 An LLM-powered router classifies each incoming question and directs it to a specialized path:

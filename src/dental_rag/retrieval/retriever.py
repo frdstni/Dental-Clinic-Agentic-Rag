@@ -46,7 +46,7 @@ class Retriever:
         return [
             RetrievalResult(
                 id=str(result["id"]),
-                score=float(result["score"]),
+                score=max(0.0, float(result["score"])),
                 payload=result["payload"],
             )
             for result in results

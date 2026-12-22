@@ -1,4 +1,5 @@
 from typing import Any
+from uuid import NAMESPACE_URL, uuid5
 
 from qdrant_client import QdrantClient
 from qdrant_client.models import (
@@ -48,7 +49,11 @@ class QdrantVectorStore(VectorStore):
 
         points = [
              PointStruct(
-                 id=index,
+                 id=(
+                     str(uuid5(NAMESPACE_URL, f"{payload['source_path']}#{payload['chunk_index']}"))
+                     if "source_path" in payload and "chunk_index" in payload
+                     else index
+                 ),
                  vector=vector,
                  payload=payload,
              )

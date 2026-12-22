@@ -61,21 +61,16 @@ class CrossEncoderReranker:
             pairs,
         )
 
-        reranked_results = [
+        ranked = sorted(
+            zip(results, scores, strict=True),
+            key=lambda pair: float(pair[1]),
+            reverse=True,
+        )
+        return [
             RetrievalResult(
                 id=result.id,
-                score=float(score),
+                score=max(0.0, float(score)),
                 payload=result.payload,
             )
-            for result, score in zip(
-                results,
-                scores,
-                strict=True,
-            )
+            for result, score in ranked[:limit]
         ]
-
-        return sorted(
-            reranked_results,
-            key=lambda result: result.score,
-            reverse=True,
-        )[:limit]
