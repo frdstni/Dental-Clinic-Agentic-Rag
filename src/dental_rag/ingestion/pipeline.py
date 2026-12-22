@@ -59,6 +59,7 @@ class IngestionPipeline:
             {
                 "content": chunk.content,
                 "source": chunk.metadata.file_name,
+                "source_path": chunk.metadata.source_path.resolve().as_posix(),
                 "chunk_index": chunk.chunk_index,
             }
             for chunk in chunks
