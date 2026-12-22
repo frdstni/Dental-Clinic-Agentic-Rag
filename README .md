@@ -21,8 +21,10 @@ dental-rag-index clinic_docs
 dental-rag-chat
 ```
 
-Open the local URL printed by Gradio. The chat answers from indexed clinic
-documents and displays the filenames used as context. Stop the chat before
+Open the local URL printed by Gradio. The chat answers clinic questions from
+indexed documents and displays their filenames. For general dental questions,
+it searches MedlinePlus and displays links to the health topics used as context.
+Stop the chat before
 running the index command again because embedded Qdrant is used by one process
 at a time. For stores created before stable point IDs were introduced, set
 `QDRANT_COLLECTION_NAME` to a fresh collection before reindexing.
