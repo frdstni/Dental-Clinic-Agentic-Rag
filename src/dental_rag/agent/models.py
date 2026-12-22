@@ -11,6 +11,23 @@ class AgentIntent(StrEnum):
     CLINIC = "clinic"
 
     GENERAL_DENTAL = "general_dental"
+    GREETING = "greeting"
+    CHECK_IN = "check_in"
+    ACKNOWLEDGMENT = "acknowledgment"
+    FAREWELL = "farewell"
+    OUT_OF_SCOPE = "out_of_scope"
+
+
+DIRECT_REPLIES = {
+    AgentIntent.GREETING: "سلام! خوش اومدید. چطور می‌تونم کمکتون کنم؟",
+    AgentIntent.CHECK_IN: "سلام! ممنون، خوبم. شما چطورید؟",
+    AgentIntent.ACKNOWLEDGMENT: "خواهش می‌کنم، خوشحالم که کمک کرد!",
+    AgentIntent.FAREWELL: "خداحافظ! روز خوبی داشته باشید.",
+    AgentIntent.OUT_OF_SCOPE: (
+        "من دستیار دندان‌پزشکی‌ام و می‌تونم به سؤال‌های مربوط به "
+        "دندان‌پزشکی یا اطلاعات کلینیک پاسخ بدم."
+    ),
+}
 
 
 class AgentDecision(BaseModel):
