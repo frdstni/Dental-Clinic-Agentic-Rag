@@ -85,6 +85,7 @@ def test_openai_llm_initializes_client_with_api_key() -> None:
 
     mock_openai.assert_called_once_with(
         api_key=settings.openai_api_key,
+        base_url=settings.openai_base_url,
     )
 
 
