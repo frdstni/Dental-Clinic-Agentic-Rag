@@ -1,7 +1,5 @@
 from pathlib import Path
 
-from qdrant_client import QdrantClient
-
 from dental_rag.domain.models import (
     DocumentMetadata,
     SourceDocument,
@@ -38,10 +36,7 @@ def test_full_rag_retrieval_flow(
 
     vector_store = QdrantVectorStore(
         collection_name="rag_test_collection",
-    )
-
-    vector_store.client = QdrantClient(
-        path=str(tmp_path),
+        path=tmp_path,
     )
 
     vector_store.create_collection(
@@ -100,3 +95,4 @@ def test_full_rag_retrieval_flow(
     results = retriever.retrieve(query="Clinic services and hours", limit=10)
     assert len(results) == len(chunks) + 1
     assert {result.payload["source"] for result in results} == {"clinic.txt", "hours.txt"}
+    vector_store.client.close()

@@ -50,39 +50,40 @@ class RetrievalPipeline:
                 "Limit must be greater than zero",
             )
 
+        use_mmr = self.mmr_selector is not None and self.embedding_model is not None
+        candidate_limit = 2 * limit if use_mmr or self.reranker is not None else limit
         results = self.retriever.retrieve(
             query=query,
-            limit=limit,
+            limit=candidate_limit,
         )
+        if not results:
+            return []
 
         if self.reranker is not None:
             results = self.reranker.rerank(
                 query=query,
                 results=results,
-                limit=limit,
+                limit=candidate_limit if use_mmr else limit,
             )
 
         if (
             self.mmr_selector is None
             or self.embedding_model is None
+            or len(results) <= limit
         ):
             return results[:limit]
 
-        query_embedding = self.embedding_model.embed(
-            [query],
-        )[0]
-
-        document_embeddings = self.embedding_model.embed(
-            [
-                str(
-                    result.payload.get(
-                        "content",
-                        "",
-                    )
-                )
-                for result in results
-            ],
+        query_embedding = next(
+            (r.query_embedding for r in results if r.query_embedding is not None), None
         )
+        if query_embedding is None:
+            query_embedding = self.embedding_model.embed([query])[0]
+
+        missing = [str(r.payload.get("content", "")) for r in results if r.embedding is None]
+        generated = iter(self.embedding_model.embed(missing) if missing else [])
+        document_embeddings = [
+            r.embedding if r.embedding is not None else next(generated) for r in results
+        ]
 
         documents = MMRAdapter.to_documents(
             results=results,

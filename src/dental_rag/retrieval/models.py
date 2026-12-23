@@ -1,4 +1,10 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+
+
+@dataclass(frozen=True, slots=True)
+class HybridScores:
+    dense: float
+    sparse: float
 
 
 @dataclass(frozen=True, slots=True)
@@ -6,6 +12,9 @@ class RetrievalResult:
     id: str
     score: float
     payload: dict[str, object]
+    hybrid_scores: HybridScores | None = None
+    embedding: list[float] | None = field(default=None, repr=False, compare=False)
+    query_embedding: list[float] | None = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if not self.id.strip():

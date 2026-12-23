@@ -19,6 +19,9 @@ class AgentIntent(StrEnum):
     CLARIFY = "clarify"
 
 
+NO_ANSWER = "اطلاعات کافی برای پاسخ به این سؤال در اسناد کلینیک پیدا نشد."
+NO_WEB_ANSWER = "برای پاسخ به این سؤال، منبع کافی در MedlinePlus پیدا نشد."
+
 DIRECT_REPLIES = {
     AgentIntent.GREETING: "سلام! خوش اومدید. چطور می‌تونم کمکتون کنم؟",
     AgentIntent.CHECK_IN: "سلام! ممنون، خوبم. شما چطورید؟",

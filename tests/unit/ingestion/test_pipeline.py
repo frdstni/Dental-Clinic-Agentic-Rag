@@ -99,6 +99,8 @@ def test_ingestion_pipeline_stores_document_chunks() -> None:
             "source": "clinic.txt",
             "source_path": Path("clinic.txt").resolve().as_posix(),
             "chunk_index": 0,
+            "start_sentence_index": 0,
+            "end_sentence_index_exclusive": 1,
         }
     ]
 

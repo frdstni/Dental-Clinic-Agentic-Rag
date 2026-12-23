@@ -10,8 +10,11 @@ class ClinicAgent:
     def __init__(
         self,
         rag_service: RagService,
+        *,
+        refine: bool = False,
     ) -> None:
         self.rag_service = rag_service
+        self.refine = refine
 
     def run(
         self,
@@ -24,26 +27,31 @@ class ClinicAgent:
                 "query cannot be empty",
             )
 
-        context = self.rag_service.retrieve_with_quality(
-            query=query,
+        context = (
+            self.rag_service.retrieve_with_refinement(query)
+            if self.refine else self.rag_service.retrieve_with_quality(query)
         )
+        if not context.quality.passed:
+            return {**state, "context": [], "sources": []}
 
         documents: list[str] = []
+        sources: dict[str, None] = {}
 
         for result in context.results:
             content = result.payload.get(
                 "content",
             )
 
-            if isinstance(
-                content,
-                str,
-            ):
+            if isinstance(content, str) and content.strip():
                 documents.append(
                     content,
                 )
+                source = result.payload.get("source")
+                if isinstance(source, str) and source:
+                    sources[source] = None
 
         return {
             **state,
             "context": documents,
+            "sources": list(sources),
         }

@@ -3,7 +3,7 @@ from dental_rag.agent.clinic import ClinicAgent
 from dental_rag.agent.general_dental import (
     GeneralDentalAgent,
 )
-from dental_rag.agent.models import DIRECT_REPLIES, AgentIntent
+from dental_rag.agent.models import DIRECT_REPLIES, NO_ANSWER, NO_WEB_ANSWER, AgentIntent
 from dental_rag.agent.router import AgentRouter
 from dental_rag.agent.state import AgentState
 
@@ -15,9 +15,9 @@ class AgentNodes:
 
     def __init__(
         self,
-        router: AgentRouter,
+        router: AgentRouter | None,
         clinic_agent: ClinicAgent,
-        general_dental_agent: GeneralDentalAgent,
+        general_dental_agent: GeneralDentalAgent | None,
         answer_generator: AnswerGenerator,
     ) -> None:
         self.router = router
@@ -31,12 +31,17 @@ class AgentNodes:
         self,
         state: AgentState,
     ) -> AgentState:
+        if self.router is None:
+            return {**state, "intent": AgentIntent.CLINIC}
         decision = self.router.route(
             state["query"],
+            previous_queries=state.get("previous_queries"),
+            last_answer=state.get("last_answer"),
         )
 
         return {
             **state,
+            "query": decision.resolved_query or state["query"],
             "intent": decision.intent,
             "confidence": decision.confidence,
             "reasoning": decision.reasoning,
@@ -54,6 +59,8 @@ class AgentNodes:
         self,
         state: AgentState,
     ) -> AgentState:
+        if self.general_dental_agent is None:
+            raise ValueError("General dental agent is required for web searches")
         return self.general_dental_agent.run(
             state,
         )
@@ -62,9 +69,16 @@ class AgentNodes:
         self,
         state: AgentState,
     ) -> AgentState:
-        return self.answer_generator.run(
-            state,
-        )
+        evidence: AgentState = {"query": state["query"]}
+        if state["intent"] == AgentIntent.CLINIC:
+            if not state.get("context"):
+                return {**state, "answer": NO_ANSWER}
+            evidence["context"] = state["context"]
+        else:
+            if not state.get("web_results"):
+                return {**state, "answer": NO_WEB_ANSWER}
+            evidence["web_results"] = state["web_results"]
+        return {**state, "answer": self.answer_generator.run(evidence)["answer"]}
 
 
     def direct_answer_node(self, state: AgentState) -> AgentState:

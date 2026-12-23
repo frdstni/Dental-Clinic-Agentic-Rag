@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 from sentence_transformers import CrossEncoder
 
 from dental_rag.retrieval.models import (
@@ -67,10 +69,10 @@ class CrossEncoderReranker:
             reverse=True,
         )
         return [
-            RetrievalResult(
-                id=result.id,
+            replace(
+                result,
                 score=max(0.0, float(score)),
-                payload=result.payload,
+                hybrid_scores=None,
             )
             for result, score in ranked[:limit]
         ]

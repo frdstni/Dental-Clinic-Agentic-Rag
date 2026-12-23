@@ -1,7 +1,5 @@
 from pathlib import Path
 
-from qdrant_client import QdrantClient
-
 from dental_rag.vector_store.qdrant_store import (
     QdrantVectorStore,
 )
@@ -13,11 +11,7 @@ def test_qdrant_store_adds_vectors_in_local_storage(
     collection_name = "test_collection"
 
     store = QdrantVectorStore(
-        collection_name=collection_name
-    )
-
-    store.client = QdrantClient(
-        path=str(tmp_path)
+        collection_name=collection_name, path=tmp_path
     )
 
     store.create_collection(
@@ -45,3 +39,4 @@ def test_qdrant_store_adds_vectors_in_local_storage(
     assert points[0].payload == {
         "text": "clinic hours"
     }
+    store.client.close()

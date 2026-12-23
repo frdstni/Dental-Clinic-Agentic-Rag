@@ -9,6 +9,7 @@ from dental_rag.agent.models import AgentIntent
 from dental_rag.agent.nodes import AgentNodes
 from dental_rag.agent.router import AgentRouter
 from dental_rag.agent.workflow import create_agent_graph
+from dental_rag.retrieval.models import RetrievalQuality
 from dental_rag.web_search.models import WebSearchResult
 
 
@@ -53,6 +54,7 @@ class FakeRagService:
             "Context",
             (),
             {
+                "quality": RetrievalQuality(True, "test match"),
                 "results": (
                     result,
                 ),
