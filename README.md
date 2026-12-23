@@ -29,6 +29,32 @@ running the index command again because embedded Qdrant is used by one process
 at a time. For stores created before stable point IDs were introduced, set
 `QDRANT_COLLECTION_NAME` to a fresh collection before reindexing.
 
+The index command synchronizes the whole directory. After all files have been
+indexed successfully, it removes obsolete clinic points for shortened, renamed
+or deleted documents under that root. Other roots and unrecognized points
+are left alone. An empty directory is rejected. A failed run may have updated
+some documents before the failure. Fix the error and repeat the command.
+Use a separate collection for each clinic. Keep `QDRANT_PATH` and the absolute
+document location consistent between runs.
+
+### Choose a retrieval mode
+
+All three modes use the LangGraph chat workflow. Restart the chat after
+changing the environment or updating documents.
+
+| Mode | Configuration | Setup |
+|---|---|---|
+| Local BM25 | `BM25_DOCUMENTS_DIRECTORY=clinic_docs` | Reads text at startup and takes precedence over the vector modes |
+| Dense | Leave the BM25 directory unset and use `HYBRID_ENABLED=false` | Run the index command first |
+| Hybrid | Leave the BM25 directory unset and use `HYBRID_ENABLED=true` | Build a local BM25 index from the persisted semantic chunks at startup |
+
+The hybrid path uses RRF to order results. Without a reranker, the quality
+check looks for a dense score of at least 0.5 or a lexical score of at least
+0.1. A configured reranker supplies its own score for the check. These
+thresholds are heuristics. Validate them on questions from your clinic.
+Set `HYDE_ENABLED=true` to retry weak dense or hybrid results once using
+a generated search passage. This can incur additional API costs.
+
 ### Enable Redis conversation memory
 
 Start the local Redis container with `docker compose up -d --wait redis`, then
@@ -45,6 +71,15 @@ restart. Gradio still displays the current page's transcript separately.
 Clear the chat to start a fresh conversation. Memory expires 24 hours after
 the last dental question by default. Set `CHAT_MEMORY_TTL_SECONDS` to change
 that interval. Docker keeps Redis data in a named volume.
+If Redis is unreachable at startup, chat runs without memory until restarted.
+With Redis active, `CHAT_INCLUDE_LAST_ANSWER=true` also sends up to 1,000
+characters of the last visible assistant reply to the router for follow-up
+questions. The reply is not stored in Redis. This option defaults to false.
+
+Chat limits input to `CHAT_MAX_CHARS` characters (default 2,000) and masks
+common email and phone patterns in user messages. Names, health details,
+other identifiers and indexed document content may still reach model
+providers. Keep patient records out of the document directory and chat.
 
 Set `BM25_DOCUMENTS_DIRECTORY=clinic_docs` to build a local BM25 index when
 `dental-rag-chat` starts. This mode reads the text and Markdown documents
@@ -302,7 +337,7 @@ source .venv/bin/activate
 
 ```bash
 python -m pip install --upgrade pip
-pip install -e ".[dev]"
+pip install -e ".[dev,ui]"
 ```
 
 ### 3. Configure the OpenAI client
@@ -369,13 +404,15 @@ from dental_rag.vector_store.qdrant_store import QdrantVectorStore
 embedding_model = OpenAIEmbeddingModel()
 vector_store = QdrantVectorStore(
     collection_name=settings.qdrant_collection_name,
+    path=settings.qdrant_path,
 )
 
 # text-embedding-3-small uses 1536 dimensions by default.
-vector_store.create_collection(vector_size=1536)
+if not vector_store.client.collection_exists(vector_store.collection_name):
+    vector_store.create_collection(vector_size=1536)
 
 document = preprocess_document(
-    load_text_document("data/clinic_information.txt")
+    load_text_document("clinic_docs/hours.txt")
 )
 
 ingestion_pipeline = IngestionPipeline(
@@ -388,6 +425,7 @@ ingestion_pipeline = IngestionPipeline(
 )
 
 chunks = ingestion_pipeline.run(document)
+vector_store.client.close()
 print(f"Indexed {len(chunks)} semantic chunks")
 ```
 
@@ -406,6 +444,7 @@ from dental_rag.agent.router import AgentRouter
 from dental_rag.agent.workflow import create_agent_graph
 from dental_rag.application.factory import create_rag_service
 from dental_rag.llm.openai_llm import OpenAILLM
+from dental_rag.web_search.medlineplus import MedlinePlusSearch
 
 llm = OpenAILLM()
 rag_service = create_rag_service()
@@ -414,7 +453,7 @@ nodes = AgentNodes(
     router=AgentRouter(llm=llm),
     clinic_agent=ClinicAgent(rag_service=rag_service),
     general_dental_agent=GeneralDentalAgent(
-        search_provider=my_web_search_provider,
+        search_provider=MedlinePlusSearch(llm),
     ),
     answer_generator=AnswerGenerator(llm=llm),
 )
@@ -428,13 +467,13 @@ result = agent.invoke(
 print(result["answer"])
 ```
 
-`my_web_search_provider` should implement the `WebSearchProvider.search(query, limit)` interface and return `WebSearchResult` objects. The Qdrant collection must be created and populated before clinic-specific questions are processed.
+An alternative provider should implement `WebSearchProvider.search(query, limit)` and return `WebSearchResult` objects. Populate the Qdrant collection before running this example.
 
 ---
 
 ## Testing
 
-The repository includes **42 test modules** and **237 test functions**, organized into unit and integration suites.
+The unit and integration suites use temporary storage and test doubles for remote services.
 
 Coverage areas include:
 
