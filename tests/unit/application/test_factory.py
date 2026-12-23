@@ -3,6 +3,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from dental_rag.application.factory import (
+    create_bm25_rag_service,
     create_rag_service,
 )
 from dental_rag.application.rag_service import (
@@ -57,6 +58,18 @@ def _factory_patches() -> ExitStack:
     )
 
     return stack
+
+
+def test_bm25_factory_retrieves_from_one_local_document(tmp_path: Path) -> None:
+    (tmp_path / "hours.txt").write_text("کلینیک جمعه تعطیل است.", encoding="utf-8")
+    (tmp_path / "empty.md").write_text("  ", encoding="utf-8")
+
+    service = create_bm25_rag_service(tmp_path)
+
+    result = service.retrieve_with_quality("جمعه")
+    assert result.quality.passed
+    assert result.results[0].payload["source"] == "hours.txt"
+    assert not service.retrieve_with_quality("ایمپلنت").quality.passed
 
 
 def test_create_rag_service_returns_rag_service() -> None:

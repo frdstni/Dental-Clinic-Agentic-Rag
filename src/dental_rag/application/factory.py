@@ -1,10 +1,16 @@
+from pathlib import Path
+
 from dental_rag.application.rag_service import (
     RagService,
 )
 from dental_rag.config.settings import settings
+from dental_rag.domain.models import DocumentChunk
 from dental_rag.embeddings.openai_embedding import (
     OpenAIEmbeddingModel,
 )
+from dental_rag.ingestion.loader import SUPPORTED_TEXT_EXTENSIONS, load_text_document
+from dental_rag.ingestion.preprocessing import normalize_text
+from dental_rag.ingestion.sentence_splitter import split_sentences
 from dental_rag.ingestion.sparse_index import (
     SparseIndex,
 )
@@ -56,6 +62,32 @@ from dental_rag.retrieval.sparse_retriever import (
 from dental_rag.vector_store.qdrant_store import (
     QdrantVectorStore,
 )
+
+
+def create_bm25_rag_service(directory: Path) -> RagService:
+    """Build a local lexical index directly from the clinic's text documents."""
+    if not directory.is_dir():
+        raise ValueError(f"Clinic document directory does not exist: {directory}")
+
+    chunks: list[DocumentChunk] = []
+    for path in sorted(directory.rglob("*")):
+        if not path.is_file() or path.suffix.lower() not in SUPPORTED_TEXT_EXTENSIONS:
+            continue
+        document = load_text_document(path)
+        content = normalize_text(document.content)
+        if not content:
+            continue
+        chunks.extend(
+            DocumentChunk(sentence, document.metadata, index, index, index + 1)
+            for index, sentence in enumerate(split_sentences(content))
+        )
+
+    if not chunks:
+        raise ValueError(f"No nonempty text or Markdown documents found in {directory}")
+    return RagService(
+        retriever=SparseRetriever(SparseIndex(chunks, positive_idf=True)),
+        quality_checker=RetrievalQualityChecker(minimum_score=0.1),
+    )
 
 
 def create_rag_service(

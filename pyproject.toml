@@ -16,6 +16,7 @@ dependencies = [
     "sentence-transformers>=3.0,<3.2",
     "transformers>=4.38,<5",
     "langgraph>=0.2,<1",
+    "redis>=5,<8",
 ]
 
 

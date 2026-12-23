@@ -16,6 +16,7 @@ class AgentIntent(StrEnum):
     ACKNOWLEDGMENT = "acknowledgment"
     FAREWELL = "farewell"
     OUT_OF_SCOPE = "out_of_scope"
+    CLARIFY = "clarify"
 
 
 DIRECT_REPLIES = {
@@ -23,6 +24,7 @@ DIRECT_REPLIES = {
     AgentIntent.CHECK_IN: "سلام! ممنون، خوبم. شما چطورید؟",
     AgentIntent.ACKNOWLEDGMENT: "خواهش می‌کنم، خوشحالم که کمک کرد!",
     AgentIntent.FAREWELL: "خداحافظ! روز خوبی داشته باشید.",
+    AgentIntent.CLARIFY: "منظورتون کدوم موضوعه؟ لطفاً سؤال رو کمی کامل‌تر بنویسید.",
     AgentIntent.OUT_OF_SCOPE: (
         "من دستیار دندان‌پزشکی‌ام و می‌تونم به سؤال‌های مربوط به "
         "دندان‌پزشکی یا اطلاعات کلینیک پاسخ بدم."
@@ -47,6 +49,7 @@ class AgentDecision(BaseModel):
     )
 
     reasoning: str
+    resolved_query: str | None = None
 
     @field_validator("reasoning")
     @classmethod

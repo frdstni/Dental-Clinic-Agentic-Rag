@@ -7,6 +7,7 @@ from dental_rag.agent.general_dental import GeneralDentalAgent
 from dental_rag.agent.models import AgentDecision, AgentIntent
 from dental_rag.agent.router import AgentRouter
 from dental_rag.application.chat import NO_ANSWER, NO_WEB_ANSWER, create_chat_handler
+from dental_rag.application.memory import RedisChatMemory
 from dental_rag.application.models import RetrievalContext
 from dental_rag.application.rag_service import RagService
 from dental_rag.retrieval.models import RetrievalQuality, RetrievalResult
@@ -78,6 +79,30 @@ def test_chat_answers_with_source_and_skips_generation_for_low_quality() -> None
     generator.run.assert_called_once_with(
         {"query": "شنبه باز هستید؟", "context": ["کلینیک شنبه باز است."]},
     )
+
+
+def test_follow_up_uses_the_named_conversation_only() -> None:
+    service = Mock(spec=RagService)
+    service.retrieve_with_quality.return_value = RetrievalContext(
+        results=(),
+        quality=RetrievalQuality(False, "No results"),
+    )
+    memory = Mock(spec=RedisChatMemory)
+    memory.recent.side_effect = [("ساعت کاری پنجشنبه کلینیک",), ()]
+    llm = Mock()
+    llm.generate.return_value = "follow_up_clinic\nکلینیک جمعه‌ها باز است؟"
+    respond = create_chat_handler(
+        service,
+        Mock(spec=AnswerGenerator),
+        AgentRouter(llm),
+        Mock(spec=GeneralDentalAgent),
+        memory,
+    )
+
+    assert respond("جمعه چطور؟", [], "first") == NO_ANSWER
+    assert "کمی کامل‌تر" in respond("جمعه چطور؟", [], "second")
+    service.retrieve_with_quality.assert_called_once_with("کلینیک جمعه‌ها باز است؟")
+    memory.remember.assert_called_once_with("first", "کلینیک جمعه‌ها باز است؟")
 
 
 def test_general_dental_question_returns_web_link() -> None:
