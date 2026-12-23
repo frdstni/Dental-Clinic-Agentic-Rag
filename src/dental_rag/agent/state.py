@@ -10,6 +10,9 @@ class AgentState(TypedDict, total=False):
     """
 
     query: str
+    previous_queries: tuple[str, ...]
+    last_answer: str
+    sources: list[str]
 
     intent: AgentIntent
 

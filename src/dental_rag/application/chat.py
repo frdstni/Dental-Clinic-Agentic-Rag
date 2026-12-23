@@ -1,13 +1,20 @@
 import logging
+import re
 from collections.abc import Callable
 
 from redis import Redis
 from redis.exceptions import RedisError
 
 from dental_rag.agent.answer import AnswerGenerator
+from dental_rag.agent.clinic import ClinicAgent
 from dental_rag.agent.general_dental import GeneralDentalAgent
-from dental_rag.agent.models import DIRECT_REPLIES, AgentIntent
+from dental_rag.agent.models import DIRECT_REPLIES
+from dental_rag.agent.models import NO_ANSWER as NO_ANSWER
+from dental_rag.agent.models import NO_WEB_ANSWER as NO_WEB_ANSWER
+from dental_rag.agent.nodes import AgentNodes
 from dental_rag.agent.router import AgentRouter
+from dental_rag.agent.state import AgentState
+from dental_rag.agent.workflow import create_agent_graph
 from dental_rag.application.factory import create_bm25_rag_service, create_rag_service
 from dental_rag.application.memory import RedisChatMemory
 from dental_rag.application.rag_service import RagService
@@ -16,8 +23,13 @@ from dental_rag.llm.openai_llm import OpenAILLM
 from dental_rag.web_search.medlineplus import MedlinePlusSearch
 
 LOGGER = logging.getLogger(__name__)
-NO_ANSWER = "اطلاعات کافی برای پاسخ به این سؤال در اسناد کلینیک پیدا نشد."
-NO_WEB_ANSWER = "برای پاسخ به این سؤال، منبع کافی در MedlinePlus پیدا نشد."
+_CONTACT = re.compile(r"[\w.+-]+@[\w.-]+\.\w+|(?<!\d)\+?(?:\d[ ()-]*){7,14}\d(?!\d)")
+
+
+def _redact_contacts(text: str) -> str:
+    return _CONTACT.sub("[حذف شد]", text)
+
+
 _BROWSER_CONVERSATION = """
 () => {
     const key = "dental-rag:conversation-id";
@@ -47,65 +59,53 @@ def create_chat_handler(
 ) -> Callable[..., str]:
     if (router is None) != (general_agent is None):
         raise ValueError("Supply both the router and the general dental agent.")
+    refine = settings.hyde_enabled and getattr(service, "refiner", None) is not None
+    graph = create_agent_graph(
+        AgentNodes(router, ClinicAgent(service, refine=refine), general_agent, generator)
+    )
 
     def respond(
         message: str,
         history: list[dict[str, object]],
         conversation_id: str = "",
     ) -> str:
-        query = message.strip()
-        if not query:
+        if len(message) > settings.chat_max_chars:
+            return f"لطفاً سؤال‌تان را در حداکثر {settings.chat_max_chars} نویسه بنویسید."
+        if not message.strip():
             return "لطفاً سؤال‌تان را بنویسید."
+        query = _redact_contacts(message.strip())
 
         try:
-            if router is not None and general_agent is not None:
-                if memory is None:
-                    decision = router.route(query)
-                else:
-                    try:
-                        previous_queries = memory.recent(conversation_id)
-                    except RedisError as exc:
-                        LOGGER.warning("Chat memory read failed (%s)", type(exc).__name__)
-                        previous_queries = ()
-                    decision = router.route(query, previous_queries=previous_queries)
-                if decision.intent in DIRECT_REPLIES:
-                    return DIRECT_REPLIES[decision.intent]
-                query = decision.resolved_query or query
-                if memory is not None:
-                    try:
-                        memory.remember(conversation_id, query)
-                    except RedisError as exc:
-                        LOGGER.warning("Chat memory write failed (%s)", type(exc).__name__)
-                if decision.intent is AgentIntent.GENERAL_DENTAL:
-                    state = general_agent.run({"query": query})
-                    web_sources = state.get("web_results", [])
-                    if not web_sources:
-                        return NO_WEB_ANSWER
-                    answer = generator.run(state)["answer"]
-                    links = "\n".join(
-                        f"- [MedlinePlus — {index}](<{source.url}>)"
-                        for index, source in enumerate(web_sources, start=1)
+            state: AgentState = {"query": query}
+            if memory is not None:
+                try:
+                    state["previous_queries"] = tuple(
+                        _redact_contacts(q) for q in memory.recent(conversation_id)
                     )
-                    return f"{answer}\n\n**منابع وب بررسی‌شده**\n\n{links}"
+                except RedisError as exc:
+                    LOGGER.warning("Chat memory read failed (%s)", type(exc).__name__)
+                    state["previous_queries"] = ()
+                if settings.chat_include_last_answer and state["previous_queries"] and history:
+                    last = history[-1]
+                    content = last.get("content")
+                    if last.get("role") == "assistant" and isinstance(content, str):
+                        state["last_answer"] = _redact_contacts(content[:1000])
 
-            result = service.retrieve_with_quality(query)
-            if not result.quality.passed:
-                return NO_ANSWER
+            result = graph.invoke(state)
+            if memory is not None and result["intent"] not in DIRECT_REPLIES:
+                try:
+                    memory.remember(conversation_id, _redact_contacts(result["query"]))
+                except RedisError as exc:
+                    LOGGER.warning("Chat memory write failed (%s)", type(exc).__name__)
 
-            context: list[str] = []
-            sources: dict[str, None] = {}
-            for item in result.results:
-                content = item.payload.get("content")
-                if isinstance(content, str) and content.strip():
-                    context.append(content)
-                    source = item.payload.get("source")
-                    if isinstance(source, str) and source:
-                        sources[source] = None
-
-            if not context:
-                return NO_ANSWER
-
-            answer = generator.run({"query": query, "context": context})["answer"]
+            answer: str = result["answer"]
+            sources = result.get("sources", [])
+            if web_sources := result.get("web_results"):
+                links = "\n".join(
+                    f"- [MedlinePlus — {index}](<{source.url}>)"
+                    for index, source in enumerate(web_sources, start=1)
+                )
+                return f"{answer}\n\n**منابع وب بررسی‌شده**\n\n{links}"
         except Exception as exc:
             LOGGER.error("Clinic chat request failed (%s)", type(exc).__name__)
             return "در پاسخ‌گویی مشکلی پیش آمد. لطفاً دوباره تلاش کنید."
@@ -169,10 +169,10 @@ def main() -> None:
         try:
             redis.ping()
         except RedisError:
-            raise SystemExit(
-                "Redis is unavailable. Start it with docker compose up -d redis."
-            ) from None
-        memory = RedisChatMemory(redis, settings.chat_memory_ttl_seconds)
+            LOGGER.warning("Redis unavailable. Starting without chat memory.")
+            redis.close()
+        else:
+            memory = RedisChatMemory(redis, settings.chat_memory_ttl_seconds)
     launch_chat(
         service,
         AnswerGenerator(llm),

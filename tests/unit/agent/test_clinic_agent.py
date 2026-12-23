@@ -2,6 +2,7 @@ import pytest
 
 from dental_rag.agent.clinic import ClinicAgent
 from dental_rag.retrieval.models import (
+    RetrievalQuality,
     RetrievalResult,
 )
 
@@ -21,6 +22,7 @@ class FakeRagService:
             "Context",
             (),
             {
+                "quality": RetrievalQuality(True, "test match"),
                 "results": tuple(
                     self.results,
                 ),

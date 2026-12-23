@@ -3,6 +3,7 @@ from langgraph.graph import (
     START,
     StateGraph,
 )
+from langgraph.graph.state import CompiledStateGraph
 
 from dental_rag.agent.nodes import (
     AgentNodes,
@@ -13,7 +14,7 @@ from dental_rag.agent.state import AgentState
 
 def create_agent_graph(
     nodes: AgentNodes,
-) -> object:
+) -> CompiledStateGraph:
     """
     Create LangGraph workflow.
     """

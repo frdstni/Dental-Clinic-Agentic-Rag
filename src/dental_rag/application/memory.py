@@ -23,7 +23,10 @@ class RedisChatMemory:
         key = self._key(conversation_id)
         if key is None:
             return ()
-        return tuple(self.client.lrange(key, -_RECENT_QUESTIONS, -1))
+        values = self.client.lrange(key, -_RECENT_QUESTIONS, -1)
+        if not isinstance(values, list):
+            raise TypeError("Chat memory requires a synchronous Redis client")
+        return tuple(value.decode() if isinstance(value, bytes) else value for value in values)
 
     def remember(self, conversation_id: str, query: str) -> None:
         key = self._key(conversation_id)

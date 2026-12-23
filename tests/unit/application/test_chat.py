@@ -1,15 +1,18 @@
 from unittest.mock import Mock
 
 import pytest
+from redis.exceptions import RedisError
 
 from dental_rag.agent.answer import AnswerGenerator
 from dental_rag.agent.general_dental import GeneralDentalAgent
 from dental_rag.agent.models import AgentDecision, AgentIntent
 from dental_rag.agent.router import AgentRouter
+from dental_rag.application import chat
 from dental_rag.application.chat import NO_ANSWER, NO_WEB_ANSWER, create_chat_handler
 from dental_rag.application.memory import RedisChatMemory
 from dental_rag.application.models import RetrievalContext
 from dental_rag.application.rag_service import RagService
+from dental_rag.config.settings import settings
 from dental_rag.retrieval.models import RetrievalQuality, RetrievalResult
 from dental_rag.web_search.models import WebSearchResult
 
@@ -51,7 +54,10 @@ def test_acknowledgment_with_question_still_uses_rag() -> None:
     llm = Mock()
     llm.generate.return_value = "clinic"
     respond = create_chat_handler(
-        service, Mock(spec=AnswerGenerator), AgentRouter(llm), Mock(spec=GeneralDentalAgent),
+        service,
+        Mock(spec=AnswerGenerator),
+        AgentRouter(llm),
+        Mock(spec=GeneralDentalAgent),
     )
 
     query = "آفرین! پنجشنبه‌ها تا چه ساعتی بازید؟"
@@ -111,18 +117,23 @@ def test_general_dental_question_returns_web_link() -> None:
     generator.run.return_value = {"answer": "پاسخ آموزشی"}
     router = Mock(spec=AgentRouter)
     router.route.return_value = AgentDecision(
-        intent=AgentIntent.GENERAL_DENTAL, confidence=1.0, reasoning="General topic",
+        intent=AgentIntent.GENERAL_DENTAL,
+        confidence=1.0,
+        reasoning="General topic",
     )
     general_agent = Mock(spec=GeneralDentalAgent)
     general_agent.run.return_value = {
         "query": "بیماری لثه چیست؟",
         "web_results": [
-            WebSearchResult("Gum Disease", "Educational summary", "https://medlineplus.gov/gumdisease.html"),
+            WebSearchResult(
+                "Gum Disease", "Educational summary", "https://medlineplus.gov/gumdisease.html"
+            ),
         ],
     }
 
     answer = create_chat_handler(service, generator, router, general_agent)(
-        "بیماری لثه چیست؟", [],
+        "بیماری لثه چیست؟",
+        [],
     )
 
     assert "پاسخ آموزشی" in answer
@@ -131,7 +142,73 @@ def test_general_dental_question_returns_web_link() -> None:
 
     general_agent.run.return_value = {"web_results": []}
     no_result = create_chat_handler(service, generator, router, general_agent)(
-        "بیماری لثه چیست؟", [],
+        "بیماری لثه چیست؟",
+        [],
     )
     assert no_result == NO_WEB_ANSWER
     generator.run.assert_called_once()
+
+
+def test_chat_filters_contacts_before_routing_and_storage(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "chat_include_last_answer", True)
+    monkeypatch.setattr(settings, "chat_max_chars", 100)
+    service = Mock(spec=RagService)
+    service.retrieve_with_quality.return_value = RetrievalContext(
+        results=(),
+        quality=RetrievalQuality(False, "empty"),
+    )
+    llm = Mock()
+    llm.generate.return_value = "clinic"
+    memory = Mock(spec=RedisChatMemory)
+    memory.recent.return_value = ("خدمات",)
+    respond = create_chat_handler(
+        service,
+        Mock(),
+        AgentRouter(llm),
+        Mock(spec=GeneralDentalAgent),
+        memory,
+    )
+    respond("x" * 101, [])
+    llm.generate.assert_not_called()
+    history = [{"role": "assistant", "content": "معاینه و ترمیم"}]
+    assert respond("نوبت ۰۹۱۲۱۲۳۴۵۶۷ a@example.com", history, "id") == NO_ANSWER
+    prompt = llm.generate.call_args.args[0]
+    assert "معاینه و ترمیم" in prompt
+    for text in (
+        prompt,
+        memory.remember.call_args.args[1],
+        service.retrieve_with_quality.call_args.args[0],
+    ):
+        assert "۰۹۱۲۱۲۳۴۵۶۷" not in text
+        assert "example.com" not in text
+
+
+def test_chat_uses_optional_refinement_and_rechecks_quality(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "hyde_enabled", True)
+    service = Mock(spec=RagService)
+    service.refiner = Mock()
+    service.retrieve_with_refinement.return_value = RetrievalContext(
+        results=(RetrievalResult("one", 0.01, {"content": "unrelated"}),),
+        quality=RetrievalQuality(False, "weak"),
+    )
+    generator = Mock()
+    assert create_chat_handler(service, generator)("clinic hours", []) == NO_ANSWER
+    service.retrieve_with_refinement.assert_called_once_with("clinic hours")
+    generator.run.assert_not_called()
+
+
+def test_chat_starts_without_memory_when_redis_is_down(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "openai_api_key", "fake")
+    monkeypatch.setattr(settings, "redis_url", "redis://localhost")
+    monkeypatch.setattr(settings, "bm25_documents_directory", None)
+    monkeypatch.setattr(chat, "create_rag_service", Mock())
+    monkeypatch.setattr(chat, "OpenAILLM", Mock())
+    redis = Mock()
+    redis.from_url.return_value.ping.side_effect = RedisError()
+    monkeypatch.setattr(chat, "Redis", redis)
+    launch = Mock()
+    monkeypatch.setattr(chat, "launch_chat", launch)
+    chat.main()
+    assert launch.call_args.args[-1] is None

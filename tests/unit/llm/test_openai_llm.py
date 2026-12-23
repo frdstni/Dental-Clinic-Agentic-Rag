@@ -3,7 +3,7 @@ from unittest.mock import Mock, patch
 import pytest
 
 from dental_rag.config.settings import settings
-from dental_rag.llm.openai_llm import OpenAILLM
+from dental_rag.llm.openai_llm import SYSTEM_PROMPT, OpenAILLM
 
 
 def make_response(
@@ -69,6 +69,7 @@ def test_openai_llm_sends_correct_prompt_and_model() -> None:
     mock_client.chat.completions.create.assert_called_once_with(
         model=settings.openai_chat_model,
         messages=[
+            {"role": "system", "content": SYSTEM_PROMPT},
             {
                 "role": "user",
                 "content": "Explain root canal treatment",
