@@ -1,3 +1,6 @@
+from pathlib import Path
+
+from pydantic import PositiveInt
 from pydantic_settings import (
     BaseSettings,
     SettingsConfigDict,
@@ -11,6 +14,10 @@ class Settings(BaseSettings):
 
     openai_api_key: str = ""
     openai_base_url: str | None = None
+    redis_url: str | None = None
+    chat_memory_ttl_seconds: PositiveInt = 86400
+    bm25_documents_directory: Path | None = None
+    gradio_server_port: PositiveInt | None = None
 
     openai_embedding_model: str = (
         "text-embedding-3-small"

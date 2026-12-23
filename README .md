@@ -29,6 +29,28 @@ running the index command again because embedded Qdrant is used by one process
 at a time. For stores created before stable point IDs were introduced, set
 `QDRANT_COLLECTION_NAME` to a fresh collection before reindexing.
 
+### Enable Redis conversation memory
+
+Start the local Redis container with `docker compose up -d --wait redis`, then
+set `REDIS_URL=redis://127.0.0.1:6379/0` in `.env` before launching the chat.
+If port 6379 is unavailable, set `REDIS_PORT` to an available loopback port
+and use the same port in `REDIS_URL`. For example, `REDIS_PORT=16380` pairs
+with `REDIS_URL=redis://127.0.0.1:16380/0`.
+Set `GRADIO_SERVER_PORT` to an available port if Gradio's default port range
+is unavailable.
+Redis retains the four most recent dental questions per chat to help interpret
+follow-ups. The browser tab can reuse that context after a page reload or app
+restart. Gradio still displays the current page's transcript separately.
+
+Clear the chat to start a fresh conversation. Memory expires 24 hours after
+the last dental question by default. Set `CHAT_MEMORY_TTL_SECONDS` to change
+that interval. Docker keeps Redis data in a named volume.
+
+Set `BM25_DOCUMENTS_DIRECTORY=clinic_docs` to build a local BM25 index when
+`dental-rag-chat` starts. This mode reads the text and Markdown documents
+directly and requires no embedding requests. The configured chat model
+continues to classify questions and generate answers.
+
 Dental Clinic Agentic RAG is a modular AI application that combines **multi-agent orchestration** with a retrieval pipeline designed to find relevant information from dental clinic documents.
 
 An LLM-powered router classifies each incoming question and directs it to a specialized path:

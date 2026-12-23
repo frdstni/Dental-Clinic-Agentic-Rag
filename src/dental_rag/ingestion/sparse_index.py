@@ -1,4 +1,4 @@
-from rank_bm25 import BM25Okapi  # type: ignore[import-untyped]
+from rank_bm25 import BM25Okapi, BM25Plus  # type: ignore[import-untyped]
 
 from dental_rag.domain.models import (
     DocumentChunk,
@@ -13,6 +13,8 @@ class SparseIndex:
     def __init__(
         self,
         chunks: list[DocumentChunk],
+        *,
+        positive_idf: bool = False,
     ) -> None:
         if not chunks:
             raise ValueError(
@@ -28,9 +30,10 @@ class SparseIndex:
             for chunk in chunks
         ]
 
-        self.index = BM25Okapi(
-            tokenized_documents,
-        )
+        if positive_idf:
+            self.index = BM25Plus(tokenized_documents, delta=0)
+        else:
+            self.index = BM25Okapi(tokenized_documents)
 
     def search(
         self,
