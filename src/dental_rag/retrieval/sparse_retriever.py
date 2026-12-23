@@ -1,7 +1,3 @@
-
-from dental_rag.domain.models import (
-    DocumentChunk,
-)
 from dental_rag.ingestion.sparse_index import (
     SparseIndex,
 )
@@ -33,22 +29,14 @@ class SparseRetriever:
 
         return [
             RetrievalResult(
-                id=self._create_id(chunk),
+                id=chunk.id,
                 score=score,
                 payload={
                     "content": chunk.content,
                     "source": chunk.metadata.file_name,
+                    "source_path": chunk.metadata.canonical_path,
                     "chunk_index": chunk.chunk_index,
                 },
             )
             for chunk, score in results
         ]
-
-    def _create_id(
-         self,
-         chunk: DocumentChunk,
-    ) -> str:
-        return (
-            f"{chunk.metadata.file_name}:"
-            f"{chunk.chunk_index}"
-        )

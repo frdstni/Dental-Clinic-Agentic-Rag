@@ -16,8 +16,13 @@ class Settings(BaseSettings):
     openai_base_url: str | None = None
     redis_url: str | None = None
     chat_memory_ttl_seconds: PositiveInt = 86400
+    chat_include_last_answer: bool = False
+    chat_max_chars: PositiveInt = 2000
     bm25_documents_directory: Path | None = None
     gradio_server_port: PositiveInt | None = None
+    qdrant_path: Path = Path("qdrant_data")
+    hybrid_enabled: bool = False
+    hyde_enabled: bool = False
 
     openai_embedding_model: str = (
         "text-embedding-3-small"

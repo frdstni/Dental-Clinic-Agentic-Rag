@@ -113,7 +113,15 @@ def create_rag_service(
 
     vector_store = QdrantVectorStore(
         collection_name=settings.qdrant_collection_name,
+        path=settings.qdrant_path,
+        include_vectors=settings.mmr_enabled,
     )
+    if sparse_index is None and settings.hybrid_enabled:
+        try:
+            sparse_index = SparseIndex(list(vector_store.indexed_chunks()))
+        except Exception:
+            vector_store.client.close()
+            raise
 
     dense_retriever = Retriever(
         embedding_model=embedding_model,

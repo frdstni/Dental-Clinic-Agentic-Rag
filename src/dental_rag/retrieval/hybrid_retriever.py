@@ -1,7 +1,10 @@
+from dataclasses import replace
+
 from dental_rag.retrieval.fusion import (
     ReciprocalRankFusion,
 )
 from dental_rag.retrieval.models import (
+    HybridScores,
     RetrievalResult,
 )
 from dental_rag.retrieval.retriever import (
@@ -52,10 +55,16 @@ class HybridRetriever:
             limit=limit,
         )
 
-        return self.fusion.fuse(
+        fused = self.fusion.fuse(
             result_lists=[
                 dense_results,
                 sparse_results,
             ],
             limit=limit,
         )
+        dense = {item.id: item.score for item in dense_results}
+        sparse = {item.id: item.score for item in sparse_results}
+        return [
+            replace(item, hybrid_scores=HybridScores(dense.get(item.id, 0), sparse.get(item.id, 0)))
+            for item in fused
+        ]

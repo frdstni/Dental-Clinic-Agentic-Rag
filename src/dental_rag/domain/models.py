@@ -1,10 +1,20 @@
 from dataclasses import dataclass
 from pathlib import Path
+from uuid import NAMESPACE_URL, uuid5
+
+
+def chunk_id(source_path: str, chunk_index: int) -> str:
+    """Use the persisted absolute POSIX path to preserve existing Qdrant IDs."""
+    return str(uuid5(NAMESPACE_URL, f"{source_path}#{chunk_index}"))
 
 
 @dataclass(frozen=True, slots=True)
 class DocumentMetadata:
     source_path: Path
+
+    @property
+    def canonical_path(self) -> str:
+        return self.source_path.resolve().as_posix()
 
     @property
     def file_name(self) -> str:
@@ -27,6 +37,10 @@ class DocumentChunk:
     chunk_index: int
     start_sentence_index: int
     end_sentence_index_exclusive: int
+
+    @property
+    def id(self) -> str:
+        return chunk_id(self.metadata.canonical_path, self.chunk_index)
 
     def __post_init__(self) -> None:
         if not self.content.strip():

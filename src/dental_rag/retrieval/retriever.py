@@ -48,6 +48,8 @@ class Retriever:
                 id=str(result["id"]),
                 score=max(0.0, float(result["score"])),
                 payload=result["payload"],
+                embedding=result.get("vector"),
+                query_embedding=query_vector,
             )
             for result in results
         ]
