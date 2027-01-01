@@ -1,6 +1,7 @@
 from openai import OpenAI
 
 from dental_rag.config.settings import settings
+from dental_rag.usage import TokenUsage
 
 SYSTEM_PROMPT = (
     "Perform the dental application task specified in the prompt. "
@@ -16,7 +17,8 @@ class OpenAILLM:
     OpenAI implementation of LLM provider.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, *, usage: TokenUsage | None = None) -> None:
+        self.usage = usage
         self.client = OpenAI(
             api_key=settings.openai_api_key,
             base_url=settings.openai_base_url,
@@ -41,6 +43,14 @@ class OpenAILLM:
                 }
             ],
         )
+
+        if self.usage is not None:
+            self.usage.chat_calls += 1
+            if response.usage is None:
+                self.usage.missing_usage += 1
+            else:
+                self.usage.input_tokens += response.usage.prompt_tokens
+                self.usage.output_tokens += response.usage.completion_tokens
 
         if not response.choices:
             raise ValueError(

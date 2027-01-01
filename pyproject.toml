@@ -32,6 +32,7 @@ dev = [
 [project.scripts]
 dental-rag-index = "dental_rag.ingestion.cli:main"
 dental-rag-chat = "dental_rag.application.chat:main"
+dental-rag-evaluate = "dental_rag.evaluation.cli:main"
 
 
 [tool.setuptools]

@@ -471,6 +471,67 @@ An alternative provider should implement `WebSearchProvider.search(query, limit)
 
 ---
 
+## Evaluate clinic retrieval
+
+From the repository root, run the 24 Persian cases against the synthetic sample
+or a matching local clinic directory. The default BM25 run is offline even
+when credentials and hybrid retrieval are configured. Use a new report filename
+for each run. Reinstall the editable package to use the `dental-rag-evaluate`
+entry point, or run the module directly.
+
+```powershell
+python -m dental_rag.evaluation --documents evaluation/sample --strict
+python -m dental_rag.evaluation --documents clinic_docs -k 5 --report evaluation/reports/local.json
+```
+
+Use `--cases path/to/cases.json` to supply a different benchmark. Each case
+has a unique ID, a question and a list of required evidence. Each evidence
+item identifies a filename and a phrase in a relevant chunk. Use distinct
+filenames across subdirectories. Set `evidence` to an empty list when the
+documents cannot answer the question. Adapt labels to the actual documents
+before comparing systems. The sample is fictional. For a separate check on
+new phrasing and missing details in the local clinic documents, run
+`python -m dental_rag.evaluation --cases evaluation/additional.json`.
+
+### Reading the report
+
+- For answerable cases, precision@k counts relevant chunks divided by k,
+  recall@k counts distinct required evidence found divided by required evidence,
+  and MRR@k uses the reciprocal rank of the first relevant chunk, or zero
+  for a miss. The report averages each metric across answerable cases.
+  These are ranking metrics measured before the quality gate.
+- False accepts and false rejects measure the gate on unanswerable and
+  answerable cases respectively. A positive case passes when the gate accepts
+  and all evidence is present in the first k results. A negative case passes
+  when the gate rejects. With query expansion, only the first k merged
+  results are evaluated. `--strict` returns exit code 1 on any failed case.
+- Mean and nearest-rank p95 retrieval times exclude startup and answer
+  generation. The report includes failure IDs, filenames and ranks.
+  Reports in `evaluation/reports/` are ignored by Git.
+
+### Optional live evaluation
+
+These options can incur API charges and send content to the configured provider.
+Use only approved, de-identified data. The evaluator bypasses the chat router,
+Redis, chat input masking and web search.
+
+- Stop the chat before selecting `--mode dense` or `--mode hybrid`. Both
+  use the configured Qdrant collection, embedding API and configured reranking,
+  MMR and HyDE options. The mode overrides the usual BM25 and hybrid flags.
+  The `--documents` argument applies only to BM25.
+- Add `--generate` to call the answer model on accepted, answerable cases.
+  The answer term pass rate counts scored cases whose generated answer contains
+  every required term. Rejections count as failures. The report lists provider
+  errors and skipped generations separately. Retrieval metrics remain available
+  if a model access, quota or connection error stops generation.
+  Matching normalizes Persian digits, letter variants, punctuation
+  and half-spaces. This lexical check cannot detect contradictions or verify
+  factual accuracy. Inspect answers separately before drawing clinical conclusions.
+- Supply `--rates INPUT OUTPUT EMBED` with the three model prices in USD
+  per million tokens. Costs use reported prompt, completion and embedding tokens.
+  Live estimates are null if prices or usage are missing. Estimates exclude
+  indexing, hidden retries, discounts and local compute.
+
 ## Testing
 
 The unit and integration suites use temporary storage and test doubles for remote services.

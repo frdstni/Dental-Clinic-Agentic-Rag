@@ -22,7 +22,7 @@ class SparseIndex:
 
         self.chunks = chunks
 
-        tokenized_documents = [clinic_terms.tokenize(chunk.content) for chunk in chunks]
+        tokenized_documents = [clinic_terms.document_terms(chunk.content) for chunk in chunks]
         # Carry a services heading into the descriptions in the same document.
         service_docs = {
             chunk.metadata.source_path

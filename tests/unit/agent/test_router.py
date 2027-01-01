@@ -114,3 +114,25 @@ def test_router_sends_query_inside_prompt() -> None:
         "Does your clinic offer implants?"
         in llm.last_prompt
     )
+
+
+@pytest.mark.parametrize("question", ["جمعه چطور؟", "و پنج‌شنبه‌ها چی؟"])
+def test_weekday_follow_up_without_history_asks_for_clarification(question: str) -> None:
+    llm = FakeLLM("clinic")
+    router = AgentRouter(llm)
+
+    decision = router.route(question, previous_queries=[])
+
+    assert decision.intent is AgentIntent.CLARIFY
+    assert not llm.last_prompt
+
+
+def test_weekday_follow_up_with_history_is_resolved() -> None:
+    llm = FakeLLM("follow_up_clinic\nکلینیک جمعه‌ها باز است؟")
+
+    decision = AgentRouter(llm).route(
+        "جمعه چطور؟", previous_queries=["پنجشنبه‌ها کلینیک باز است؟"],
+    )
+
+    assert decision.intent is AgentIntent.CLINIC
+    assert decision.resolved_query == "کلینیک جمعه‌ها باز است؟"

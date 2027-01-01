@@ -1,0 +1,14 @@
+[
+  {"id":"tuesday","question":"سه‌شنبه‌ها چه ساعتی کارتون شروع میشه؟","evidence":[{"source":"hours.txt","phrase":"شنبه تا چهارشنبه"}],"answer_terms":["۹"]},
+  {"id":"week-end","question":"آخرین ساعت پذیرش پنجشنبه کیه؟","evidence":[]},
+  {"id":"wednesday","question":"چهارشنبه تا کی مطب بازه؟","evidence":[{"source":"hours.txt","phrase":"شنبه تا چهارشنبه"}],"answer_terms":["۶"]},
+  {"id":"two-days","question":"آیا ساعت کاری شنبه و پنجشنبه مثل همه؟","evidence":[{"source":"hours.txt","phrase":"شنبه تا چهارشنبه"},{"source":"hours.txt","phrase":"پنجشنبه‌ها از ساعت"}],"answer_terms":["۶","۱"]},
+  {"id":"remove","question":"برای کشیدن دندونم باید اول معاینه بشم؟","evidence":[{"source":"services.txt","phrase":"پس از معاینه"}],"answer_terms":["معاینه"]},
+  {"id":"root-alias","question":"درمان ریشه همون عصب کشیه؟","evidence":[{"source":"services.txt","phrase":"عصب‌کشی"}],"answer_terms":["عصب‌کشی"]},
+  {"id":"reschedule","question":"برای تغییر زمان نوبت چی باید بگم؟","evidence":[{"source":"appointments.txt","phrase":"نام و زمان نوبت"}],"answer_terms":["نام","زمان"]},
+  {"id":"gum","question":"معاینه لثه هم جزو خدمات شماست؟","evidence":[{"source":"services.txt","phrase":"دندان و لثه"}],"answer_terms":["لثه"]},
+  {"id":"installments","question":"برای ترمیم دندان امکان پرداخت اقساطی هست؟","evidence":[]},
+  {"id":"doctor","question":"اسم دکتری که درمان ریشه انجام میده چیه؟","evidence":[]},
+  {"id":"cancel-fee","question":"هزینه لغو نوبت چقدره؟","evidence":[]},
+  {"id":"transport","question":"نزدیک‌ترین ایستگاه مترو به کلینیک کجاست؟","evidence":[]}
+]
