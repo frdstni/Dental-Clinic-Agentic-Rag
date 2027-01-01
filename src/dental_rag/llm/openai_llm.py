@@ -24,14 +24,23 @@ class OpenAILLM:
             base_url=settings.openai_base_url,
         )
 
+    @classmethod
+    def free_ranker(cls) -> "OpenAILLM":
+        if (
+            settings.openai_base_url != "https://openrouter.ai/api/v1"
+            or not settings.openai_chat_model.endswith(":free")
+        ):
+            raise ValueError("LLM reranking requires a free OpenRouter model.")
+        ranker = cls()
+        ranker.client = ranker.client.with_options(max_retries=0, timeout=25)
+        return ranker
+
     def generate(
         self,
         prompt: str,
     ) -> str:
         if not prompt.strip():
-            raise ValueError(
-                "prompt cannot be blank"
-            )
+            raise ValueError("prompt cannot be blank")
 
         response = self.client.chat.completions.create(
             model=settings.openai_chat_model,
@@ -40,7 +49,7 @@ class OpenAILLM:
                 {
                     "role": "user",
                     "content": prompt,
-                }
+                },
             ],
         )
 
@@ -53,15 +62,11 @@ class OpenAILLM:
                 self.usage.output_tokens += response.usage.completion_tokens
 
         if not response.choices:
-            raise ValueError(
-                "LLM returned no choices"
-            )
+            raise ValueError("LLM returned no choices")
 
         content = response.choices[0].message.content
 
         if content is None or not content.strip():
-            raise ValueError(
-                "LLM returned empty content"
-            )
+            raise ValueError("LLM returned empty content")
 
         return content

@@ -1,0 +1,14 @@
+[
+  {"id":"later","question":"اگه چهارشنبه ساعت پنج عصر بیام هنوز باز هستین؟","evidence":[{"source":"hours.txt","phrase":"شنبه تا چهارشنبه"}],"answer_terms":["۶"]},
+  {"id":"days-off","question":"چه روزهایی کلینیک تعطیله؟","evidence":[{"source":"hours.txt","phrase":"جمعه و تعطیلات رسمی"}],"answer_terms":["جمعه"]},
+  {"id":"thursday-noon","question":"پنجشنبه بعد از ساعت دو میشه مراجعه کرد؟","evidence":[{"source":"hours.txt","phrase":"پنجشنبه‌ها از ساعت"}],"answer_terms":["۱"]},
+  {"id":"double-service","question":"هم دندون پر می‌کنین هم جرم‌گیری؟","evidence":[{"source":"services.txt","phrase":"پر کردن دندان"},{"source":"services.txt","phrase":"جرم‌گیری و پاک‌سازی"}],"answer_terms":["پر","جرم‌گیری"]},
+  {"id":"options","question":"برای انتخاب بین گزینه‌های درمان میتونم مشورت بگیرم؟","evidence":[{"source":"services.txt","phrase":"گزینه‌های درمانی"}],"answer_terms":["مشاوره"]},
+  {"id":"unsure","question":"موقع نوبت گرفتن نمی‌دونم چه خدمتی نیاز دارم، چی درخواست کنم؟","evidence":[{"source":"appointments.txt","phrase":"درخواست نوبت معاینه"}],"answer_terms":["معاینه"]},
+  {"id":"vacancy","question":"کی وقت‌های خالی مطب رو بهم اعلام می‌کنه؟","evidence":[{"source":"appointments.txt","phrase":"زمان‌های خالی"}],"answer_terms":["پذیرش"]},
+  {"id":"move","question":"برای جابجایی نوبت رزروشده باید چه اطلاعاتی اعلام کنم؟","evidence":[{"source":"appointments.txt","phrase":"نام و زمان نوبت"}],"answer_terms":["نام","زمان"]},
+  {"id":"root-price","question":"تعرفه درمان ریشه چقدره؟","evidence":[]},
+  {"id":"specialist","question":"اسم دکتری که دندان می‌کشه چیه؟","evidence":[]},
+  {"id":"visit-duration","question":"معاینه لثه چند دقیقه طول می‌کشه؟","evidence":[]},
+  {"id":"booking-url","question":"لینک نوبت‌گیری دارید؟","evidence":[]}
+]

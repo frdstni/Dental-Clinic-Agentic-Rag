@@ -69,7 +69,8 @@ class RetrievalPipeline:
         if (
             self.mmr_selector is None
             or self.embedding_model is None
-            or len(results) <= limit
+            or len(results) < 2
+            or (len(results) <= limit and not any(r.matched_terms for r in results))
         ):
             return results[:limit]
 
@@ -77,7 +78,11 @@ class RetrievalPipeline:
             (r.query_embedding for r in results if r.query_embedding is not None), None
         )
         if query_embedding is None:
-            query_embedding = self.embedding_model.embed([query])[0]
+            # With explicit relevance scores MMR only compares document vectors.
+            if all(r.mmr_relevance is not None for r in results):
+                query_embedding = []
+            else:
+                query_embedding = self.embedding_model.embed([query])[0]
 
         missing = [str(r.payload.get("content", "")) for r in results if r.embedding is None]
         generated = iter(self.embedding_model.embed(missing) if missing else [])

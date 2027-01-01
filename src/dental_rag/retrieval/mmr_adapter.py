@@ -44,6 +44,8 @@ class MMRAdapter:
                     id=result.id,
                     content=content,
                     embedding=embedding,
+                    relevance=result.mmr_relevance,
+                    matched_terms=result.matched_terms,
                 )
             )
 

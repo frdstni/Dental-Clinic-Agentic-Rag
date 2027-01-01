@@ -37,8 +37,8 @@ class ClinicAgent:
         documents: list[str] = []
         sources: dict[str, None] = {}
 
-        for result in context.results:
-            content = result.payload.get(
+        for passage in context.results:
+            content = passage.payload.get(
                 "content",
             )
 
@@ -46,7 +46,7 @@ class ClinicAgent:
                 documents.append(
                     content,
                 )
-                source = result.payload.get("source")
+                source = passage.payload.get("source")
                 if isinstance(source, str) and source:
                     sources[source] = None
 

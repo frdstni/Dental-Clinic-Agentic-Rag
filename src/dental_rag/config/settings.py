@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Literal
 
 from pydantic import PositiveInt
 from pydantic_settings import (
@@ -19,6 +20,12 @@ class Settings(BaseSettings):
     chat_include_last_answer: bool = False
     chat_max_chars: PositiveInt = 2000
     bm25_documents_directory: Path | None = None
+    chat_free_rerank: bool = False
+    jina_api_key: str = ""
+    jina_mmr_lambda: float = 0.75
+    jina_chat_stage: Literal[
+        "clinic", "hybrid_rrf", "hybrid_mmr", "rerank", "mmr", "llm_mmr", "adaptive_mmr"
+    ] = "clinic"
     gradio_server_port: PositiveInt | None = None
     qdrant_path: Path = Path("qdrant_data")
     hybrid_enabled: bool = False

@@ -203,6 +203,7 @@ def test_chat_starts_without_memory_when_redis_is_down(monkeypatch: pytest.Monke
     monkeypatch.setattr(settings, "openai_api_key", "fake")
     monkeypatch.setattr(settings, "redis_url", "redis://localhost")
     monkeypatch.setattr(settings, "bm25_documents_directory", None)
+    monkeypatch.setattr(settings, "chat_free_rerank", False)
     monkeypatch.setattr(chat, "create_rag_service", Mock())
     monkeypatch.setattr(chat, "OpenAILLM", Mock())
     redis = Mock()
@@ -212,3 +213,22 @@ def test_chat_starts_without_memory_when_redis_is_down(monkeypatch: pytest.Monke
     monkeypatch.setattr(chat, "launch_chat", launch)
     chat.main()
     assert launch.call_args.args[-1] is None
+
+def test_free_chat_ranks_bm25_candidates(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "jina_api_key", "")
+    (tmp_path / "docs.txt").write_text("clinic hours. clinic services.")
+    for key, value in {
+        "bm25_documents_directory": tmp_path, "chat_free_rerank": True,
+        "openai_base_url": "https://openrouter.ai/api/v1", "openai_chat_model": "test:free",
+        "openai_api_key": "fake", "redis_url": None,
+    }.items():
+        monkeypatch.setattr(settings, key, value)
+    launch, llm = Mock(), Mock()
+    monkeypatch.setattr(chat, "launch_chat", launch)
+    monkeypatch.setattr(chat, "OpenAILLM", lambda: llm)
+    chat.main()
+    service = launch.call_args.args[0]
+    assert service.retriever.reranker.llm is llm
+    monkeypatch.setattr(settings, "openai_chat_model", "paid")
+    with pytest.raises(SystemExit):
+        chat.main()

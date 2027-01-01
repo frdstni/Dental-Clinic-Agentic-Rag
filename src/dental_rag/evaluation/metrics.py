@@ -1,6 +1,6 @@
 import re
 import unicodedata
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from math import ceil
 from statistics import fmean
@@ -79,6 +79,7 @@ class Result:
     generation_ms: float | None = None
     answer_terms_passed: bool | None = None
     generation_error: str | None = None
+    complete_at_rank: int | None = None
 
     @property
     def retrieval_failure(self) -> str | None:
@@ -112,6 +113,7 @@ def evaluate(
     *,
     generator: AnswerGenerator | None = None,
     refine: bool = False,
+    observe: Callable[[Case, Sequence[RetrievalResult]], None] | None = None,
 ) -> Result:
     if k < 1:
         raise ValueError("k must be positive")
@@ -121,6 +123,8 @@ def evaluate(
     retrieval_ms = (perf_counter() - start) * 1000
     # Query expansion can return more than k chunks. Evaluate a single ranked prefix.
     items = context.results[:k]
+    if observe is not None:
+        observe(case, items)
     quality = context.quality
     if len(context.results) > k:
         quality = service.quality_checker.check(items)
@@ -131,11 +135,14 @@ def evaluate(
     ]
     ranks: list[int] = []
     matched: set[Evidence] = set()
+    complete_at_rank = None
     for rank, item in enumerate(items, 1):
         hits = {label for label in case.evidence if label.matches(item)}
         if hits:
             ranks.append(rank)
             matched.update(hits)
+            if complete_at_rank is None and len(matched) == len(case.evidence):
+                complete_at_rank = rank
     result = Result(
         id=case.id,
         accepted=quality.passed and bool(passages),
@@ -143,6 +150,7 @@ def evaluate(
         relevant_ranks=ranks,
         evidence_count=len(case.evidence),
         matched_count=len(matched),
+        complete_at_rank=complete_at_rank,
         retrieval_ms=retrieval_ms,
     )
     if generator is not None and case.evidence:

@@ -16,10 +16,13 @@ from dental_rag.agent.router import AgentRouter
 from dental_rag.agent.state import AgentState
 from dental_rag.agent.workflow import create_agent_graph
 from dental_rag.application.factory import create_bm25_rag_service, create_rag_service
+from dental_rag.application.jina import jina_services
 from dental_rag.application.memory import RedisChatMemory
 from dental_rag.application.rag_service import RagService
 from dental_rag.config.settings import settings
 from dental_rag.llm.openai_llm import OpenAILLM
+from dental_rag.reranking.online import OnlineReranker
+from dental_rag.retrieval.pipeline import RetrievalPipeline
 from dental_rag.web_search.medlineplus import MedlinePlusSearch
 
 LOGGER = logging.getLogger(__name__)
@@ -154,6 +157,17 @@ def main() -> None:
     if not settings.openai_api_key:
         raise SystemExit("Set OPENAI_API_KEY before starting the clinic chat.")
 
+    llm = OpenAILLM()
+    if settings.chat_free_rerank and (
+        settings.bm25_documents_directory is None
+        or settings.openai_base_url != "https://openrouter.ai/api/v1"
+        or not settings.openai_chat_model.endswith(":free")
+    ):
+        raise SystemExit("CHAT_FREE_RERANK requires BM25 and a free OpenRouter chat model.")
+    if settings.jina_api_key and settings.bm25_documents_directory is not None:
+        with jina_services(settings.bm25_documents_directory) as services:
+            start_chat(services[settings.jina_chat_stage], llm)
+        return
     if settings.bm25_documents_directory is None:
         service = create_rag_service()
     else:
@@ -162,7 +176,15 @@ def main() -> None:
         except (OSError, ValueError) as exc:
             raise SystemExit(str(exc)) from None
 
-    llm = OpenAILLM()
+        if settings.chat_free_rerank:
+            service.retriever = RetrievalPipeline(
+                service.retriever,
+                reranker=OnlineReranker(llm, settings.mmr_lambda if settings.mmr_enabled else None),
+            )
+    start_chat(service, llm)
+
+
+def start_chat(service: RagService, llm: OpenAILLM) -> None:
     memory = None
     if settings.redis_url:
         redis = Redis.from_url(settings.redis_url, decode_responses=True, socket_timeout=2)

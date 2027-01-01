@@ -1,0 +1,14 @@
+[
+  {"id":"weekday-pair","question":"اگه پنجشنبه به جای سه شنبه بیام، ساعت تعطیل شدن فرق داره؟","evidence":[{"source":"hours.txt","phrase":"شنبه تا چهارشنبه"},{"source":"hours.txt","phrase":"پنجشنبه‌ها از ساعت"}],"answer_terms":["۶","۱"]},
+  {"id":"holiday-hours","question":"تو تقویم یه روز تعطیل رسمی خورده، کلینیک اون روز کار می‌کنه؟","evidence":[{"source":"hours.txt","phrase":"تعطیلات رسمی تعطیل"}],"answer_terms":["تعطیل"]},
+  {"id":"appointment-data","question":"پذیرش برای ثبت نوبت چه مشخصاتی از من می‌پرسه؟","evidence":[{"source":"appointments.txt","phrase":"نام و نام خانوادگی"}],"answer_terms":["نام خانوادگی","شماره","خدمت"]},
+  {"id":"cancel-details","question":"برای کنسل کردن وقت قبلی، اسمم کافیه یا زمانش هم لازمه؟","evidence":[{"source":"appointments.txt","phrase":"نام و زمان نوبت"}],"answer_terms":["نام","زمان"]},
+  {"id":"restoration","question":"برای پر کردن یه دندون خراب می‌تونم بیام اونجا؟","evidence":[{"source":"services.txt","phrase":"پر کردن دندان"}],"answer_terms":["پر"]},
+  {"id":"both-treatments","question":"جرم گيری و درمان ريشه، هر دو رو انجام می‌دید؟","evidence":[{"source":"services.txt","phrase":"جرم‌گیری و پاک‌سازی"},{"source":"services.txt","phrase":"عصب‌کشی"}],"answer_terms":["جرم‌گیری","ریشه"]},
+  {"id":"availability-check","question":"قبل از اینکه دندونم رو بکشید لازمه دندانپزشک معاینه‌م کنه؟","evidence":[{"source":"services.txt","phrase":"پس از معاینه"}],"answer_terms":["معاینه"]},
+  {"id":"double-intent","question":"عصب‌کشی دندان دارید و شنبه چه ساعتی کار رو شروع می‌کنید؟","evidence":[{"source":"services.txt","phrase":"عصب‌کشی"},{"source":"hours.txt","phrase":"شنبه تا چهارشنبه"}],"answer_terms":["عصب‌کشی","۹"]},
+  {"id":"late-cancel","question":"برای لغو نوبت حداکثر تا چند ساعت قبلش باید خبر بدم؟","evidence":[]},
+  {"id":"age","question":"از چه سنی بچه‌ها رو برای معاینه دندان پذیرش می‌کنید؟","evidence":[]},
+  {"id":"payment-card","question":"بعد از درمان کارت بانکی قبول می‌کنید؟","evidence":[]},
+  {"id":"schedule-site","question":"آدرس سایت نوبت‌گیری مطب چیه؟","evidence":[]}
+]

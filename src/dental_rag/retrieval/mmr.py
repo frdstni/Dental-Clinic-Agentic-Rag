@@ -35,56 +35,39 @@ class MMRSelector:
         if not documents:
             return []
 
+        relevance = [
+            d.relevance
+            if d.relevance is not None
+            else self._cosine_similarity(query_embedding, d.embedding)
+            for d in documents
+        ]
+        remaining = list(range(len(documents)))
         selected: list[MMRDocument] = []
-        remaining = documents.copy()
+        covered: set[str] = set()
+        redundancy = [-1.0] * len(documents)
 
-        while remaining and len(selected) < limit:
+        def score(i: int) -> float:
             if not selected:
-                best = max(
-                    remaining,
-                    key=lambda doc: self._cosine_similarity(
-                        query_embedding,
-                        doc.embedding,
-                    ),
-                )
-            else:
-                best = max(
-                    remaining,
-                    key=lambda doc: self._mmr_score(
-                        query_embedding,
-                        doc,
-                        selected,
-                    ),
-                )
+                return relevance[i]
+            terms = documents[i].matched_terms
+            novelty = len(terms - covered) / max(1, len(terms))
+            # Only the already-covered part of a passage is redundant. With
+            # no annotated terms this reduces to ordinary cosine MMR.
+            diversity = novelty - (1 - novelty) * redundancy[i]
+            return self.lambda_value * relevance[i] + (1 - self.lambda_value) * diversity
 
-            selected.append(best)
+        while remaining:
+            best = max(remaining, key=score)
+            chosen = documents[best]
+            selected.append(chosen)
+            if len(selected) == limit:
+                break
             remaining.remove(best)
-
+            covered.update(chosen.matched_terms)
+            for i in remaining:
+                similarity = self._cosine_similarity(documents[i].embedding, chosen.embedding)
+                redundancy[i] = max(redundancy[i], similarity)
         return selected
-
-    def _mmr_score(
-        self,
-        query_embedding: list[float],
-        document: MMRDocument,
-        selected: list[MMRDocument],
-    ) -> float:
-        relevance = self._cosine_similarity(
-            query_embedding,
-            document.embedding,
-        )
-
-        diversity = max(
-            self._cosine_similarity(
-                document.embedding,
-                selected_doc.embedding,
-            )
-            for selected_doc in selected
-        )
-
-        return (
-            self.lambda_value * relevance
-            - (1 - self.lambda_value) * diversity
-        )
 
     @staticmethod
     def _cosine_similarity(
@@ -96,15 +79,11 @@ class MMRSelector:
                 "embeddings must have the same dimension",
             )
 
-        denominator = (
-            math.sqrt(sum(value * value for value in first))
-            * math.sqrt(sum(value * value for value in second))
+        denominator = math.sqrt(sum(value * value for value in first)) * math.sqrt(
+            sum(value * value for value in second)
         )
 
         if denominator == 0:
             return 0.0
 
-        return sum(
-            first[index] * second[index]
-            for index in range(len(first))
-        ) / denominator
+        return sum(first[index] * second[index] for index in range(len(first))) / denominator

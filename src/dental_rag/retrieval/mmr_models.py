@@ -10,3 +10,5 @@ class MMRDocument:
     id: str
     content: str
     embedding: list[float]
+    relevance: float | None = None
+    matched_terms: frozenset[str] = frozenset()

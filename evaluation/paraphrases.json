@@ -1,0 +1,20 @@
+[
+  {"id":"hours-overview","question":"میشه ساعت شروع و پایان کار مطب رو برای روزای مختلف هفته بگین؟","evidence":[{"source":"hours.txt","phrase":"شنبه تا چهارشنبه"},{"source":"hours.txt","phrase":"پنجشنبه‌ها از ساعت"}],"answer_terms":["۹","۶","۱","پنجشنبه"]},
+  {"id":"holiday-visit","question":"اگه دوشنبه تعطیل رسمی باشه می‌تونیم بیایم؟","evidence":[{"source":"hours.txt","phrase":"تعطیلات رسمی تعطیل"}],"answer_terms":["تعطیل"]},
+  {"id":"evening","question":"ساعت ۷ شب یک‌شنبه هنوز باز هستید؟","evidence":[{"source":"hours.txt","phrase":"شنبه تا چهارشنبه"}],"answer_terms":["۶"]},
+  {"id":"end-week","question":"پنجشنبه و جمعه وضعیت مطب چطوره؟","evidence":[{"source":"hours.txt","phrase":"پنجشنبه‌ها از ساعت"},{"source":"hours.txt","phrase":"جمعه و تعطیلات رسمی"}],"answer_terms":["۱","تعطیل"]},
+  {"id":"treatments","question":"توی این مرکز هم عصب‌کشی دارین و هم ترمیم؟","evidence":[{"source":"services.txt","phrase":"عصب‌کشی"},{"source":"services.txt","phrase":"پر کردن دندان"}],"answer_terms":["عصب‌کشی","ترمیم"]},
+  {"id":"gum-consult","question":"می‌خوام درباره روش‌های درمان با کسی صحبت کنم و لثه‌هام معاینه بشه. این خدمات رو دارید؟","evidence":[{"source":"services.txt","phrase":"دندان و لثه"}],"answer_terms":["لثه","مشاوره"]},
+  {"id":"precheck","question":"برای کشیدن دندان، دکتر باید اول وضعیتش رو بررسی کنه؟","evidence":[{"source":"services.txt","phrase":"پس از معاینه"}],"answer_terms":["معاینه"]},
+  {"id":"clean","question":"می‌تونم برای پاکسازی دندونام پیش شما بیام؟","evidence":[{"source":"services.txt","phrase":"جرم‌گیری و پاک‌سازی"}],"answer_terms":["جرم‌گیری"]},
+  {"id":"rescheduling","question":"وقت قبلی رو میخوام بندازم یه روز دیگه. چی به پذیرش بگم؟","evidence":[{"source":"appointments.txt","phrase":"نام و زمان نوبت"}],"answer_terms":["نام","زمان"]},
+  {"id":"first-call","question":"وقتی برای نوبت‌گیری زنگ می‌زنم لازمه نام خانوادگی هم بدم؟","evidence":[{"source":"appointments.txt","phrase":"نام و نام خانوادگی"}],"answer_terms":["نام خانوادگی"]},
+  {"id":"confirmation","question":"روز و ساعت نوبتم رو کی تأیید می‌کنه؟","evidence":[{"source":"appointments.txt","phrase":"تأیید می‌کند"}],"answer_terms":["پذیرش"]},
+  {"id":"two-tasks","question":"هم می‌خوام بدونم جمعه باز هستین هم اینکه کار درمان ریشه انجام می‌دین؟","evidence":[{"source":"hours.txt","phrase":"جمعه و تعطیلات رسمی"},{"source":"services.txt","phrase":"عصب‌کشی"}],"answer_terms":["تعطیل","ریشه"]},
+  {"id":"implant","question":"کاشت ایمپلنت هم جزو خدمات کلینیکه؟","evidence":[]},
+  {"id":"anesthesia","question":"برای کشیدن دندان از چه نوع بی‌حسی استفاده می‌کنید؟","evidence":[]},
+  {"id":"cost-call","question":"برای معاینه اولیه چقدر باید هزینه کنم؟","evidence":[]},
+  {"id":"clinic-mobile","question":"تلفن مطب رو میشه بفرستید؟","evidence":[]},
+  {"id":"wait-time","question":"بعد از گرفتن نوبت معمولاً چند روز باید منتظر بمونم؟","evidence":[]},
+  {"id":"guarantee","question":"ترمیم دندان چند سال ضمانت داره؟","evidence":[]}
+]

@@ -8,6 +8,243 @@ Built with Python, LangGraph, OpenAI, and Qdrant, the project combines semantic 
 
 ## Overview
 
+### Online Jina v3 chat and comparison
+
+Set `BM25_DOCUMENTS_DIRECTORY=clinic_docs` and add a [free Jina key](https://jina.ai/api-key/)
+as `JINA_API_KEY` in the ignored `.env` file. Use a free OpenRouter chat model for
+generation. When both the directory and Jina key are set, chat uses this profile
+instead of the BM25-only profile below. It sends document sentences, queries and
+reranking candidates to Jina. Use only approved, de-identified text.
+
+Starting chat or the comparison automatically indexes sentences in a separate
+Qdrant collection per corpus snapshot. Old collections are retained. Skip
+`dental-rag-index` for this profile. It uses the older embedding configuration.
+Stop chat before running the comparison to release the database lock.
+
+```powershell
+python -m dental_rag.evaluation.compare --report evaluation/reports/jina.json
+```
+
+The default `JINA_CHAT_STAGE=clinic` uses hybrid RRF with the clinic's existing
+evidence checks applied to all candidates. Other choices are `hybrid_rrf`,
+`hybrid_mmr`, `rerank`, and `mmr` (rerank then diversify). This setting takes
+precedence over the legacy retrieval flags. Remove the Jina key to return to BM25.
+
+Set `JINA_CHAT_STAGE=llm_mmr` to rank the filtered candidates with the configured
+free OpenRouter chat model and then apply vector MMR. This mode replaces the
+Jina rerank request. Jina still supplies embeddings. Each retrieval with two
+or more candidates sends one extra request containing the query and passages.
+Multi-part questions can trigger more than one retrieval. The ranking client
+has a 25-second timeout and no automatic retries. It accepts only a complete
+permutation of the candidate IDs. The blend uses 60% reciprocal LLM rank and
+40% reciprocal retrieval rank, both computed as 2 / (1 + one-based rank).
+These weights are provisional. Invalid output or a provider error leaves the
+rule-based ordering in place.
+
+If query embeddings are unavailable, `llm_mmr` applies the same LLM ranking
+to BM25 candidates and uses indexed passage vectors for MMR. The comparison
+CLI never enables LLM ranking implicitly, so chat settings do not spend extra
+OpenRouter quota during benchmarks.
+
+#### Adaptive reranking for a limited free quota
+
+Set `JINA_CHAT_STAGE=adaptive_mmr` with a free OpenRouter chat model to
+choose one ranker per retrieval before vector MMR. The router examines the
+remaining candidates after evidence filtering and deduplication. If at least
+two other candidates strictly beat the first hybrid hit in dense score or
+in BM25 score, the free LLM ranks them. Otherwise Jina ranks them. Ties
+do not count against the first hit. Fewer than two candidates skip ranking.
+This heuristic can miss hard questions when both retrievers agree.
+
+In chat, invalid LLM rankings and provider errors fall back to Jina.
+An OpenRouter 429 pauses adaptive LLM ranking in that service instance until
+the reported reset time, a numeric Retry-After interval, or 60 seconds when
+neither is available. If Jina reranking also fails, the rules remain active.
+When Jina query embeddings fail, adaptive chat uses BM25, rules and MMR
+over indexed passage vectors. Intent routing and answer generation still
+need chat quota.
+
+Plan calls first, then use a separate report and a positive ceiling for
+live evaluation. Planning may use Jina embeddings. It performs no remote
+reranking or generation. Live evaluation also runs the Jina baselines.
+
+```powershell
+python -m dental_rag.evaluation.compare --suite --adaptive-max-calls 0 --report evaluation/reports/plan-new.json
+python -m dental_rag.evaluation.compare --suite --adaptive-max-calls 2 --report evaluation/reports/adaptive-new.json
+```
+
+On the 78 development questions, 35 needed no ranker, 41 selected Jina,
+and 2 selected the LLM (`options`, `appointment-data`). This would avoid
+41 of 43 LLM ranking requests compared with `llm_mmr`. The first live LLM
+request returned HTTP 429, so a complete adaptive quality score is pending.
+With recorded Jina responses and a simulated daily limit, the chat fallback
+attempted the LLM once, passed 78/78 retrieval checks and reproduced the
+Jina + MMR baseline (MRR@5 0.971). No answers were generated.
+
+#### Jina reranking and MMR
+
+Set `JINA_CHAT_STAGE=mmr` to use the Jina neural reranker. The clinic, rule-based
+ranking, reranker and MMR paths all request 2k hybrid candidates. For a
+controlled comparison, compare `hybrid_rank` to `rerank` to measure Jina's
+effect, then compare `rerank` to `mmr` to measure diversification.
+
+The reranker checks explicit details, removes duplicate text and filters
+redundant headings. It combines a retrieval prior (70%, 2 / (2 + zero-based
+rank)) with the [Jina v3 relevance score](https://jina.ai/news/jina-reranker-v3-0-6b-listwise-reranker-for-sota-multilingual-retrieval/)
+(30%, min-max scaled across this query's candidates). Equal or nearly equal
+scores leave the prior unchanged. Original dense and sparse scores remain available
+for acceptance. MMR normalizes the blended scores by the best result. It
+retains the first hit, rewards coverage of new aspects such as distinct days
+and penalizes vector similarity in proportion to already-covered content.
+`JINA_MMR_LAMBDA=0.75` weights relevance. These weights are provisional.
+
+In Jina reranking mode, if only reranking fails, chat retains hybrid results. If query embeddings
+fail with an existing index, chat uses BM25 with rule-based ranking and
+stored Jina vectors for MMR. HTTP 401, 402, 403 or 451 disables the failing
+step until restart. Online benchmarks fail on provider errors. Both Jina
+endpoints responded during the paired run below. Earlier attempts encountered
+HTTP 451 and intermittent connection failures.
+
+#### Paired online reranker comparison
+
+The following command spends free quota. It sends the same filtered candidate
+list to both providers once per eligible question, and reuses their rankings
+to test MMR. It requires a free OpenRouter model and a Jina key. Use a new
+report filename for each run. Results are saved after each completed question.
+
+```powershell
+python -m dental_rag.evaluation.paired --ids hours appointment-data multi rescheduling consult weekday-pair --report evaluation/reports/paired-new.json
+```
+
+Six selected answerable questions from the clinic evaluation files, k=5,
+with a shared pool of up to ten hybrid hits per question. The raw rows use
+the provider's order after shared filtering. The other rows include the
+retrieval prior and heading penalty.
+
+| Ordering | Recall@5 | MRR@5 | All evidence in top two |
+|---|---:|---:|---:|
+| Hybrid + rules | 1.000 | 0.806 | 4/6 |
+| Hybrid + rules + MMR | 1.000 | 0.806 | 5/6 |
+| Jina v3 raw | 1.000 | 0.889 | 5/6 |
+| Jina v3 with original clipped blend | 1.000 | 0.806 | 4/6 |
+| Jina v3 with original clipped blend + MMR | 1.000 | 0.806 | 5/6 |
+| OpenRouter LLM raw | 1.000 | 1.000 | 6/6 |
+| OpenRouter LLM with blend | 1.000 | 1.000 | 6/6 |
+| OpenRouter LLM with blend + MMR | 1.000 | 1.000 | 6/6 |
+
+Mean time per ranking request was 0.644 s for Jina and 15.647 s for
+`nvidia/nemotron-3-ultra-550b-a55b:free` (six OpenRouter calls). These
+times exclude candidate retrieval and answer generation. Both raw rankers
+placed the requested registration details first for `appointment-data`.
+The original Jina blend moved that passage to third. For `rescheduling`,
+the raw Jina order placed the relevant passage third and the blend moved it
+to second. MMR improved coverage for `weekday-pair` with rules alone.
+This small sample tests evidence ordering only. It cannot establish answer
+accuracy, abstention behavior or a general advantage for the LLM.
+
+#### Online Jina ablation on the development suite
+
+```powershell
+python -m dental_rag.evaluation.compare --suite --report evaluation/reports/jina-suite-new.json
+```
+
+This run used Jina v3 online query embeddings, Qdrant passage vectors and
+43 distinct Jina rerank responses. The same responses were reused to compare
+scoring methods without additional API calls. The suite has 51 answerable
+and 27 unsupported questions. Passes include correct abstentions. Recall,
+MRR and top-two coverage use the answerable subset before the acceptance check.
+
+| Stage | Retrieval passes | Recall@5 | MRR@5 | All evidence in top two |
+|---|---:|---:|---:|---:|
+| BM25 | 77/78 | 0.980 | 0.743 | 37/51 |
+| Jina dense | 52/78 | 1.000 | 0.861 | 43/51 |
+| Hybrid RRF | 76/78 | 1.000 | 0.943 | 46/51 |
+| Hybrid + clinic evidence filter | 78/78 | 1.000 | 0.944 | 46/51 |
+| Hybrid + rules | 78/78 | 1.000 | 0.967 | 48/51 |
+| Hybrid + rules + MMR | 78/78 | 1.000 | 0.967 | 50/51 |
+| Hybrid + rules + original Jina blend | 78/78 | 1.000 | 0.967 | 48/51 |
+| Hybrid + rules + revised Jina blend | 78/78 | 1.000 | 0.971 | 50/51 |
+| Hybrid + rules + revised Jina blend + MMR | 78/78 | 1.000 | 0.971 | 51/51 |
+
+The original blend clipped 258 of 343 scores to zero because they were
+negative. Per-query scaling moved the evidence for `appointment-data`
+from third to second and also brought the second piece of evidence for
+`double-intent` into the top two. MMR then moved the second requested day
+in `weekday-pair` from third to second. The first result stayed fixed during
+MMR. Scaling can amplify small differences, and a reciprocal rank blend
+matched its aggregate metrics in this experiment. These results were used
+for development. A fresh test set is needed to estimate generalization.
+
+On the same six question IDs as the paired comparison, this separate run
+scored 0.833 MRR@5 and 6/6 top-two coverage with revised Jina + MMR.
+The LLM was only tested on the six paired questions. No answers were
+generated in either ranking study.
+
+#### Ranking with stored passage vectors
+
+Run these comparisons with a matching Qdrant index. Both use BM25 candidates
+and skip remote services, query embeddings and generation.
+
+```powershell
+python -m dental_rag.evaluation.compare --cached-only --suite
+python -m dental_rag.evaluation.compare --cached-only --cases evaluation/holdout.json
+```
+
+The development suite uses 78 labeled questions against the private clinic
+documents. Of these, 51 have supporting evidence. Pass counts include
+correct abstentions. All three stages share Persian normalization and
+evidence checks. Only the last stage uses cached Jina passage vectors.
+
+| Stage | Retrieval passes | Recall@5 | MRR@5 | All evidence in top two |
+|---|---:|---:|---:|---:|
+| BM25 | 77/78 | 0.980 | 0.743 | 37/51 |
+| BM25 + rule-based ranking | 78/78 | 1.000 | 0.962 | 47/51 |
+| BM25 + rule-based ranking + MMR | 78/78 | 1.000 | 0.962 | 49/51 |
+
+On the first run of 12 additional questions in `holdout.json`, MRR@5 rose
+from 0.688 to 0.875 with ranking. MMR preserved that score. All three
+passed 9/12. A time-of-day question was rejected and two unsupported
+questions about deposits and walk-ins were accepted. The evidence rules
+were subsequently revised using these failures. All three paths passed 12/12
+on recheck. Treat that recheck as a regression test. These metrics measure
+retrieval only. No answer generation was used for the cached comparison.
+Add `--report <new-file.json>` to save per-question IDs and scores for the top
+hits. No passage text, query text or raw vectors are included in these traces.
+
+#### Historical online baseline before rank blending and MMR changes
+
+Local clinic benchmark on 36 questions, with 23 answerable and 13 unanswerable.
+All stages use identical sentences and k=5. The comparison reuses query vectors
+and rankings, so timings do not represent end-to-end latency.
+
+| Retrieval stage | Retrieval passes | Recall@5 | MRR@5 |
+|---|---:|---:|---:|
+| BM25 | 36/36 | 1.000 | 0.733 |
+| Jina v3 dense | 23/36 | 1.000 | 0.884 |
+| Hybrid RRF | 35/36 | 1.000 | 0.971 |
+| Hybrid RRF + MMR | 30/36 | 0.826 | 0.813 |
+| Hybrid RRF + Jina reranking | 35/36 | 1.000 | 0.826 |
+| Hybrid RRF + Jina reranking + MMR | 34/36 | 0.978 | 0.784 |
+| Hybrid RRF + clinic evidence checks | 36/36 | 1.000 | 0.971 |
+
+Recall measures evidence in the ranked list before acceptance. Dense retrieval
+rejected 12 answerable queries at the default cutoff. The clinic variant was
+added after inspecting a false acceptance for a missing phone number and was
+retested on the same data. These are development results on private documents.
+
+Add `--clinic-only --answer-ids hours multi` to compare BM25 and the default
+clinic stage. This uses up to four logical OpenRouter calls. Answer-term checks
+measure label inclusion only. Review factual accuracy separately.
+
+For BM25 chat with online ranking, set `BM25_DOCUMENTS_DIRECTORY=clinic_docs`,
+`CHAT_FREE_RERANK=true`, `OPENAI_BASE_URL=https://openrouter.ai/api/v1` and
+an `OPENAI_CHAT_MODEL` ending in `:free`. With two or more candidates, each
+retrieval sends the question and candidate texts to the chat provider for ranking.
+This uses free quota. Invalid responses and API errors fall back to BM25 order.
+With `MMR_ENABLED=true`, excess candidates are filtered using rank and token
+Jaccard similarity. This path uses neither Qdrant nor the local cross-encoder.
+Set `CHAT_FREE_RERANK=false` before switching to vector retrieval.
+
 ### Run the local clinic chat
 
 From the repository root with Python 3.12, install with

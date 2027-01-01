@@ -1,0 +1,14 @@
+[
+  {"id":"compare-evenings","question":"ساعت پنج عصر، چهارشنبه میشه مراجعه کرد یا پنجشنبه؟","evidence":[{"source":"hours.txt","phrase":"شنبه تا چهارشنبه"},{"source":"hours.txt","phrase":"پنجشنبه‌ها از ساعت"}],"answer_terms":["۶","۱"]},
+  {"id":"off-days","question":"روزای جمعه کار می‌کنین یا مطب تعطیله؟","evidence":[{"source":"hours.txt","phrase":"جمعه و تعطیلات رسمی"}],"answer_terms":["تعطیل"]},
+  {"id":"morning","question":"از چند صبح روز شنبه مطب شروع به کار می‌کنه؟","evidence":[{"source":"hours.txt","phrase":"شنبه تا چهارشنبه"}],"answer_terms":["۹"]},
+  {"id":"reserve","question":"برای گرفتن وقت از کلینیک، راه ارتباطی چیه؟","evidence":[{"source":"appointments.txt","phrase":"ساعات کاری کلینیک"}],"answer_terms":["تماس"]},
+  {"id":"name-and-time","question":"اگه بخوام نوبتم رو لغو کنم چه چیزهایی باید اعلام کنم؟","evidence":[{"source":"appointments.txt","phrase":"نام و زمان نوبت"}],"answer_terms":["نام","زمان"]},
+  {"id":"restore-clean","question":"پاک‌سازی دندان و ترمیم رو هر دو توی این مرکز دارین؟","evidence":[{"source":"services.txt","phrase":"جرم‌گیری و پاک‌سازی"},{"source":"services.txt","phrase":"پر کردن دندان"}],"answer_terms":["پاک‌سازی","ترمیم"]},
+  {"id":"tooth-review","question":"میشه برای بررسی وضعیت لثه و مشاوره وقت گرفت؟","evidence":[{"source":"services.txt","phrase":"معاینهٔ دندان و لثه"}],"answer_terms":["لثه"]},
+  {"id":"root-time","question":"برای درمان ریشه میام. پنج شنبه بازین و این خدمت رو ارائه می‌کنید؟","evidence":[{"source":"hours.txt","phrase":"پنجشنبه‌ها از ساعت"},{"source":"services.txt","phrase":"عصب‌کشی"}],"answer_terms":["پنجشنبه","ریشه"]},
+  {"id":"deposit","question":"موقع رزرو وقت باید بیعانه بدم؟","evidence":[]},
+  {"id":"wheelchair","question":"ورودی کلینیک برای ویلچر مناسبه؟","evidence":[]},
+  {"id":"insurance-partner","question":"برای جرم‌گیری با کدوم بیمه قرارداد دارین؟","evidence":[]},
+  {"id":"walk-in","question":"بدون نوبت قبلی هم پذیرش می‌کنید؟","evidence":[]}
+]

@@ -66,7 +66,7 @@ from dental_rag.vector_store.qdrant_store import (
 )
 
 
-def create_bm25_rag_service(directory: Path) -> RagService:
+def clinic_index(directory: Path) -> SparseIndex:
     """Build a local lexical index directly from the clinic's text documents."""
     if not directory.is_dir():
         raise ValueError(f"Clinic document directory does not exist: {directory}")
@@ -86,8 +86,12 @@ def create_bm25_rag_service(directory: Path) -> RagService:
 
     if not chunks:
         raise ValueError(f"No nonempty text or Markdown documents found in {directory}")
+    return SparseIndex(chunks, positive_idf=True)
+
+
+def create_bm25_rag_service(directory: Path) -> RagService:
     return RagService(
-        retriever=SparseRetriever(SparseIndex(chunks, positive_idf=True)),
+        retriever=SparseRetriever(clinic_index(directory)),
         quality_checker=RetrievalQualityChecker(minimum_score=0.1),
         split_query=split_hours_and_detail,
     )
