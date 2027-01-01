@@ -10,6 +10,8 @@ class AgentState(TypedDict, total=False):
     """
 
     query: str
+    answer_query: str
+    unanswered_queries: tuple[str, ...]
     previous_queries: tuple[str, ...]
     last_answer: str
     sources: list[str]

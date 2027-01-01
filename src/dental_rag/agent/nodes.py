@@ -73,12 +73,17 @@ class AgentNodes:
         if state["intent"] == AgentIntent.CLINIC:
             if not state.get("context"):
                 return {**state, "answer": NO_ANSWER}
+            evidence["query"] = state.get("answer_query", state["query"])
             evidence["context"] = state["context"]
         else:
             if not state.get("web_results"):
                 return {**state, "answer": NO_WEB_ANSWER}
             evidence["web_results"] = state["web_results"]
-        return {**state, "answer": self.answer_generator.run(evidence)["answer"]}
+        answer = self.answer_generator.run(evidence)["answer"]
+        if unanswered := state.get("unanswered_queries"):
+            missing = "، ".join(f"«{query}»" for query in unanswered)
+            answer += f"\n\nبرای {missing} اطلاعات کافی در اسناد کلینیک پیدا نشد."
+        return {**state, "answer": answer}
 
 
     def direct_answer_node(self, state: AgentState) -> AgentState:

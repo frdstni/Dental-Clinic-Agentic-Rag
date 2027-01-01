@@ -8,6 +8,7 @@ from dental_rag.domain.models import DocumentChunk
 from dental_rag.embeddings.openai_embedding import (
     OpenAIEmbeddingModel,
 )
+from dental_rag.ingestion.clinic_terms import split_hours_and_detail
 from dental_rag.ingestion.loader import SUPPORTED_TEXT_EXTENSIONS, load_text_document
 from dental_rag.ingestion.preprocessing import normalize_text
 from dental_rag.ingestion.sentence_splitter import split_sentences
@@ -88,6 +89,7 @@ def create_bm25_rag_service(directory: Path) -> RagService:
     return RagService(
         retriever=SparseRetriever(SparseIndex(chunks, positive_idf=True)),
         quality_checker=RetrievalQualityChecker(minimum_score=0.1),
+        split_query=split_hours_and_detail,
     )
 
 
