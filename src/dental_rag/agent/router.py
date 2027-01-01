@@ -25,6 +25,10 @@ _SOCIAL_INTENTS = {
     for message in messages
 }
 _PERSIAN_LETTERS = str.maketrans("يك", "یک")
+_BARE_WEEKDAY_FOLLOW_UP = re.compile(
+    r"(?:(?:و|پس) )?(?:شنبه|(?:یک|دو|سه|چهار|پنج) ?شنبه|جمعه)"
+    r"(?: ?ها)? (?:چطور|چگونه|چجوری|چی)"
+)
 
 
 class AgentRouter:
@@ -57,6 +61,12 @@ class AgentRouter:
                 intent=intent,
                 confidence=1.0,
                 reasoning="Matched a common standalone social message",
+            )
+        if not previous_queries and _BARE_WEEKDAY_FOLLOW_UP.fullmatch(normalized):
+            return AgentDecision(
+                intent=AgentIntent.CLARIFY,
+                confidence=1.0,
+                reasoning="A weekday follow-up requires an earlier topic",
             )
 
         prompt = self._build_prompt(query)

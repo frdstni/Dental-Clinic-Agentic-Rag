@@ -59,6 +59,7 @@ from dental_rag.retrieval.retriever import (
 from dental_rag.retrieval.sparse_retriever import (
     SparseRetriever,
 )
+from dental_rag.usage import TokenUsage
 from dental_rag.vector_store.qdrant_store import (
     QdrantVectorStore,
 )
@@ -92,12 +93,16 @@ def create_bm25_rag_service(directory: Path) -> RagService:
 
 def create_rag_service(
     sparse_index: SparseIndex | None = None,
+    *,
+    hybrid: bool | None = None,
+    usage: TokenUsage | None = None,
+    store: QdrantVectorStore | None = None,
 ) -> RagService:
     """
     Create fully configured RagService instance.
     """
 
-    llm = OpenAILLM()
+    llm = OpenAILLM() if usage is None else OpenAILLM(usage=usage)
 
     refiner = HyDERefiner(
         llm=llm,
@@ -109,18 +114,22 @@ def create_rag_service(
         decomposer=QueryDecomposer(),
     )
 
-    embedding_model = OpenAIEmbeddingModel()
+    embedding_model = (
+        OpenAIEmbeddingModel() if usage is None else OpenAIEmbeddingModel(usage=usage)
+    )
 
-    vector_store = QdrantVectorStore(
+    vector_store = store or QdrantVectorStore(
         collection_name=settings.qdrant_collection_name,
         path=settings.qdrant_path,
         include_vectors=settings.mmr_enabled,
     )
-    if sparse_index is None and settings.hybrid_enabled:
+    use_hybrid = settings.hybrid_enabled if hybrid is None else hybrid
+    if sparse_index is None and use_hybrid:
         try:
             sparse_index = SparseIndex(list(vector_store.indexed_chunks()))
         except Exception:
-            vector_store.client.close()
+            if store is None:
+                vector_store.client.close()
             raise
 
     dense_retriever = Retriever(

@@ -70,3 +70,52 @@ def test_workdays_include_opening_hours(clinic: RagService) -> None:
 def test_service_list_includes_descriptions(clinic: RagService) -> None:
     result = clinic.retrieve_with_quality("چه خدماتی دارید؟")
     assert any("جرم‌گیری" in str(item.payload["content"]) for item in result.results)
+
+
+def test_weekday_ranges_preserve_passage_and_exclude_other_days(tmp_path: Path) -> None:
+    hours = "از یکشنبه تا چهارشنبه باز هستیم."
+    (tmp_path / "hours.txt").write_text(hours, encoding="utf-8")
+    service = create_bm25_rag_service(tmp_path)
+    for day in ("یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه"):
+        result = service.retrieve_with_quality(day)
+        assert result.quality.passed
+        assert result.results[0].payload["content"] == hours
+    assert not service.retrieve_with_quality("پنجشنبه").quality.passed
+    assert not service.retrieve_with_quality("شنبه").quality.passed
+
+
+def test_booking_and_duration_require_specific_evidence(tmp_path: Path) -> None:
+    path = tmp_path / "service.txt"
+    path.write_text(
+        "رزرو نوبت با تلفن است. جرم‌گیری انجام می‌شود. معاینه ۱۵ دقیقه طول می‌کشد.",
+        encoding="utf-8",
+    )
+    service = create_bm25_rag_service(tmp_path)
+    assert not service.retrieve_with_quality("لینک رزرو آنلاین نوبت").quality.passed
+    assert not service.retrieve_with_quality("جرم گیری چند دقیقه طول می‌کشد؟").quality.passed
+    assert service.retrieve_with_quality("مدت معاینه").quality.passed
+    path.write_text(
+        "نوبت اینترنتی در https://example.org/book قابل رزرو است. جرم‌گیری ۳۰ دقیقه است.",
+        encoding="utf-8",
+    )
+    service = create_bm25_rag_service(tmp_path)
+    assert service.retrieve_with_quality("لینک رزرو آنلاین نوبت").quality.passed
+    assert service.retrieve_with_quality("جرم گیری چند دقیقه طول می‌کشد؟").quality.passed
+
+
+@pytest.mark.parametrize(
+    ("query", "generic", "specific"),
+    [
+        ("آخرین ساعت پذیرش", "ساعت پایان کار ۱۸ است.", "پذیرش تا ساعت ۱۷ است."),
+        ("پرداخت اقساطی ترمیم", "ترمیم با پرداخت نقدی است.", "ترمیم به شکل قسطی ممکن است."),
+        ("نام پزشک درمان ریشه", "درمان ریشه داریم.", "پزشک درمان ریشه دکتر نمونه است."),
+    ],
+)
+def test_specific_details_require_support(
+    tmp_path: Path, query: str, generic: str, specific: str
+) -> None:
+    path = tmp_path / "details.txt"
+    path.write_text(generic, encoding="utf-8")
+    assert not create_bm25_rag_service(tmp_path).retrieve_with_quality(query).quality.passed
+    path.write_text(specific, encoding="utf-8")
+    assert create_bm25_rag_service(tmp_path).retrieve_with_quality(query).quality.passed
