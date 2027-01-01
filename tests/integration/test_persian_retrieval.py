@@ -1,7 +1,12 @@
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
+from dental_rag.agent.answer import AnswerGenerator
+from dental_rag.agent.general_dental import GeneralDentalAgent
+from dental_rag.agent.router import AgentRouter
+from dental_rag.application.chat import create_chat_handler
 from dental_rag.application.factory import create_bm25_rag_service
 from dental_rag.application.rag_service import RagService
 
@@ -18,7 +23,9 @@ def clinic(tmp_path_factory: pytest.TempPathFactory) -> RagService:
         encoding="utf-8",
     )
     (directory / "appointments.txt").write_text(
-        "برای نوبت‌گیری با شمارهٔ [شمارهٔ پذیرش] تماس بگیرید.", encoding="utf-8"
+        "برای نوبت‌گیری با شمارهٔ [شمارهٔ پذیرش] تماس بگیرید. "
+        "برای لغو نوبت، نام و زمان نوبت را به پذیرش اعلام کنید.",
+        encoding="utf-8",
     )
     return create_bm25_rag_service(directory)
 
@@ -33,6 +40,7 @@ def clinic(tmp_path_factory: pytest.TempPathFactory) -> RagService:
         ("عصبكشي", "عصب‌کشی"),
         ("جرم گيري انجام می‌دید؟", "جرم‌گیری"),
         ("نوبت گیری", "نوبت‌گیری"),
+        ("میشه وقت قبلیم رو کنسل کنم؟", "لغو نوبت"),
     ],
 )
 def test_persian_matches(clinic: RagService, query: str, expected: str) -> None:
@@ -50,6 +58,8 @@ def test_persian_matches(clinic: RagService, query: str, expected: str) -> None:
         "قیمت جرم گیری چنده؟",
         "شماره تماس",
         "کلینیک؟",
+        "نوبت اورژانسی هم می‌دهید؟",
+        "برای نوبت باید چقدر زودتر بیام؟",
         "؟؟؟",
     ],
 )
@@ -109,6 +119,12 @@ def test_booking_and_duration_require_specific_evidence(tmp_path: Path) -> None:
         ("آخرین ساعت پذیرش", "ساعت پایان کار ۱۸ است.", "پذیرش تا ساعت ۱۷ است."),
         ("پرداخت اقساطی ترمیم", "ترمیم با پرداخت نقدی است.", "ترمیم به شکل قسطی ممکن است."),
         ("نام پزشک درمان ریشه", "درمان ریشه داریم.", "پزشک درمان ریشه دکتر نمونه است."),
+        ("نوبت اورژانسی", "رزرو نوبت با تلفن است.", "نوبت اورژانسی با هماهنگی پذیرش ممکن است."),
+        (
+            "برای نوبت باید چقدر زودتر بیام؟",
+            "نوبت را با تماس رزرو کنید.",
+            "برای نوبت ۱۵ دقیقه زودتر در کلینیک حاضر شوید.",
+        ),
     ],
 )
 def test_specific_details_require_support(
@@ -119,3 +135,31 @@ def test_specific_details_require_support(
     assert not create_bm25_rag_service(tmp_path).retrieve_with_quality(query).quality.passed
     path.write_text(specific, encoding="utf-8")
     assert create_bm25_rag_service(tmp_path).retrieve_with_quality(query).quality.passed
+
+
+def test_chat_replies_to_supported_part_and_declares_missing_price(clinic: RagService) -> None:
+    query = "پنجشنبه‌ها مطب بازه و هزینهٔ جرم‌گیری چقدره؟"
+    llm = Mock()
+    llm.generate.side_effect = ["clinic", "پنجشنبه‌ها از ۹ صبح تا ۱ ظهر باز هستیم."]
+    chat = create_chat_handler(
+        clinic, AnswerGenerator(llm), AgentRouter(llm), Mock(spec=GeneralDentalAgent),
+    )
+
+    answer = chat(query, [])
+
+    assert "۹ صبح تا ۱ ظهر" in answer
+    assert "برای «هزینهٔ جرم‌گیری چقدره؟» اطلاعات کافی در اسناد کلینیک پیدا نشد." in answer
+    assert "hours.txt" in answer
+    assert "هزینهٔ جرم‌گیری چقدره؟" not in llm.generate.call_args.args[0]
+
+
+def test_mixed_question_can_retrieve_both_parts(tmp_path: Path) -> None:
+    (tmp_path / "hours.txt").write_text("پنجشنبه‌ها تا ۱ ظهر باز است.", encoding="utf-8")
+    (tmp_path / "prices.txt").write_text("هزینهٔ جرم‌گیری ۱۰۰ واحد است.", encoding="utf-8")
+    service = create_bm25_rag_service(tmp_path)
+
+    result = service.retrieve_with_quality("هزینه جرم‌گیری چقدره و پنجشنبه‌ها بازید؟")
+
+    assert result.quality.passed
+    assert {row.payload["source"] for row in result.results} == {"hours.txt", "prices.txt"}
+    assert result.unanswered_queries == ()

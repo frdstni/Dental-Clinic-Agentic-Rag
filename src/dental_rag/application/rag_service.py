@@ -1,3 +1,6 @@
+from collections.abc import Callable
+from itertools import zip_longest
+
 from dental_rag.application.models import (
     RetrievalContext,
 )
@@ -25,11 +28,14 @@ class RagService:
         quality_checker: RetrievalQualityChecker,
         query_pipeline: QueryPipeline | None = None,
         refiner: QueryRefiner | None = None,
+        *,
+        split_query: Callable[[str], tuple[str, ...]] | None = None,
     ) -> None:
         self.retriever = retriever
         self.quality_checker = quality_checker
         self.query_pipeline = query_pipeline
         self.refiner = refiner
+        self.split_query = split_query
 
     def _process_query(
         self,
@@ -86,6 +92,9 @@ class RagService:
         query: str,
         limit: int = 5,
     ) -> RetrievalContext:
+        parts = self.split_query(query) if self.split_query is not None else (query,)
+        if len(parts) > 1:
+            return self._retrieve_independent_parts(parts, limit)
         results = self.retrieve_context(
             query=query,
             limit=limit,
@@ -98,6 +107,32 @@ class RagService:
         return RetrievalContext(
             results=tuple(results),
             quality=quality,
+        )
+
+    def _retrieve_independent_parts(
+        self, parts: tuple[str, ...], limit: int,
+    ) -> RetrievalContext:
+        supported: list[str] = []
+        unanswered: list[str] = []
+        passages: list[list[RetrievalResult]] = []
+        for part in parts:
+            results = self.retrieve_context(part, limit=limit)
+            if self.quality_checker.check(results).passed:
+                supported.append(part)
+                passages.append(results)
+            else:
+                unanswered.append(part)
+
+        # Give each supported part a slot before adding lower-ranked passages.
+        ranked = [
+            item for group in zip_longest(*passages) for item in group if item is not None
+        ]
+        results = self._deduplicate_results(ranked)[:limit]
+        return RetrievalContext(
+            results=tuple(results),
+            quality=self.quality_checker.check(results),
+            answer_query=" و ".join(supported) if supported and unanswered else None,
+            unanswered_queries=tuple(unanswered),
         )
 
     def retrieve_with_refinement(

@@ -10,3 +10,5 @@ from dental_rag.retrieval.models import (
 class RetrievalContext:
     results: tuple[RetrievalResult, ...]
     quality: RetrievalQuality
+    answer_query: str | None = None
+    unanswered_queries: tuple[str, ...] = ()

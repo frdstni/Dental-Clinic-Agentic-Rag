@@ -3,6 +3,11 @@ import unicodedata
 
 _LETTERS = str.maketrans("يك", "یک", "ـ")
 _WEEK = ("شنبه", "یکشنبه", "دوشنبه", "سهشنبه", "چهارشنبه", "پنجشنبه", "جمعه")
+_DETAIL_TERMS = {"هزینه", "آدرس", "شماره", "بیمه", "آنلاین", "اقساط", "پرداخت"}
+_OPENING_TERMS = {"باز", "بازه", "بازید", "بازین", "تعطیل", "ساعت"}
+_CLAUSE_BOUNDARY = re.compile(r"\s+و\s+|[؟?؛]\s*")
+_ADVANCE_TERMS = {"زودتر", "قبل", "پیش"}
+_ARRIVAL_TERMS = {"بیام", "بیایم", "بیایید", "برسم", "برسید", "حاضر", "حضور", "مراجعه"}
 _URL = re.compile(r"(?:https?://|www\.)[^\s<>]+", re.IGNORECASE)
 _DURATION = re.compile(r"(?:\d+|نیم|یک|دو|سه|چهار|پنج|چند)\s*(?:دقیقه|ساعت)\b")
 _COMPOUND = re.compile(
@@ -24,6 +29,12 @@ _ALIASES = {
     "اقساطی": "اقساط",
     "قسطی": "اقساط",
     "دکتری": "دکتر",
+    "کنسل": "لغو",
+    "کنسلی": "لغو",
+    "وقت": "نوبت",
+    "وقتم": "نوبت",
+    "نوبتم": "نوبت",
+    "اورژانسی": "اورژانس",
 }
 _FILLER = set(
     "کلینیک دندانپزشکی در از تا با برای به و یا را رو که چه چی چگونه چطور آیا لطفا "
@@ -61,12 +72,37 @@ def query_terms(text: str) -> list[str]:
     return terms
 
 
+def _asks_opening_hours(words: set[str]) -> bool:
+    return {"ساعت", "کاری"}.issubset(words) or (
+        bool(words.intersection(_WEEK)) and bool(words.intersection(_OPENING_TERMS))
+    )
+
+
+def split_hours_and_detail(query: str) -> tuple[str, ...]:
+    """Separate an opening-hours question from a distinct clinic detail."""
+    for boundary in _CLAUSE_BOUNDARY.finditer(query):
+        left = query[:boundary.start()].strip()
+        right = query[boundary.end():].strip()
+        left_words, right_words = set(tokenize(left)), set(tokenize(right))
+        if left_words.intersection(_DETAIL_TERMS) and right_words.intersection(_DETAIL_TERMS):
+            continue
+        if (
+            _asks_opening_hours(left_words) and right_words.intersection(_DETAIL_TERMS)
+            or _asks_opening_hours(right_words) and left_words.intersection(_DETAIL_TERMS)
+        ):
+            return left, right
+    return (query,)
+
+
 def has_evidence(terms: list[str], words: list[str], content: str) -> bool:
-    required = {"هزینه", "آدرس", "شماره", "بیمه", "آنلاین", "اقساط", "پرداخت"}.intersection(terms)
+    required = (_DETAIL_TERMS | {"لغو", "اورژانس"}).intersection(terms)
     if "اقساط" in required:
         required.discard("پرداخت")
     if not required.issubset(words):
         return False
+    if _ADVANCE_TERMS.intersection(terms) and _ARRIVAL_TERMS.intersection(terms):
+        if not (_ADVANCE_TERMS.intersection(words) and _ARRIVAL_TERMS.intersection(words)):
+            return False
     # Closing time and the last time patients are admitted may differ.
     if "پذیرش" in terms and {"آخرین", "پایان"}.intersection(terms):
         if "پذیرش" not in words or not {"آخرین", "تا", "پایان"}.intersection(words):

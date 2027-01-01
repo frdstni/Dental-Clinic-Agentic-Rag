@@ -50,8 +50,13 @@ class ClinicAgent:
                 if isinstance(source, str) and source:
                     sources[source] = None
 
-        return {
+        result: AgentState = {
             **state,
             "context": documents,
             "sources": list(sources),
         }
+        answer_query = getattr(context, "answer_query", None)
+        if answer_query:
+            result["answer_query"] = answer_query
+            result["unanswered_queries"] = context.unanswered_queries
+        return result
